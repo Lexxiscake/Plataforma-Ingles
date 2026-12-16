@@ -38,7 +38,7 @@ npm run dev
 - API: http://localhost:4000 — health check en http://localhost:4000/health
 
 Al arrancar por primera vez, el servidor crea las tablas y siembra el contenido
-(373 palabras A1–B2, ~110 verbos irregulares, 32 temas de gramática, expresiones,
+(294 palabras A1–B2, 103 verbos irregulares, 37 temas de gramática, 38 expresiones,
 ejercicios y un examen simulado por nivel). También puedes sembrar con `npm run db:seed`.
 
 ## Usuarios de demostración (solo desarrollo)
