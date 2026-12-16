@@ -1,5 +1,6 @@
 import { ReactNode, Suspense, useEffect, useState } from "react";
 import { prefetchRoute } from "../router/lazyPages";
+import { InstallPrompt } from "../components/InstallPrompt";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { Outlet, useNavigate, Link, useLocation } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
@@ -107,6 +108,9 @@ export default function AppLayout() {
   ];
 
   const practiceNav: NavItem[] = [
+    { path: "/listening", label: "Escuchar", icon: <span className="text-xs w-4 text-center">▶</span> },
+    { path: "/reading", label: "Lecturas", icon: <span className="text-xs w-4 text-center">≡</span> },
+    { path: "/writing", label: "Escribir", icon: <span className="text-xs w-4 text-center">✎</span> },
     { path: "/exercises", label: "Ejercicios", icon: <IconCheckSquare size={16} /> },
     { path: "/exams", label: "Exámenes", icon: <IconFileText size={16} /> },
   ];
@@ -257,6 +261,7 @@ export default function AppLayout() {
           </div>
         </main>
       </div>
+      <InstallPrompt />
     </div>
   );
 }

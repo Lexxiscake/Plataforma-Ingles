@@ -24,7 +24,12 @@ import { GRAMMAR_A } from "./seed-grammar-a";
 import { GRAMMAR_B } from "./seed-grammar-b";
 import { GRAMMAR_EXTRA } from "./seed-grammar-extra";
 import { IDIOM_SEED } from "./seed-idioms";
+import { VOCAB2_A1, VOCAB2_A2 } from "./seed-vocab-extra2-a";
+import { VOCAB2_B1, VOCAB2_B2, VOCAB2_C1 } from "./seed-vocab-extra2-b";
+import { GRAMMAR_EXTRA2 } from "./seed-grammar-extra2";
 import { IDIOMS_EXTRA } from "./seed-idioms-extra";
+import { READING_SEED_EN } from "./seed-reading";
+import { WRITING_SEED_EN } from "./seed-writing";
 
 function slugify(seed: string): string {
   return seed
@@ -175,10 +180,11 @@ export async function runSeed(): Promise<void> {
   }
 
   const vocabLevels: [string, VocabTuple[]][] = [
-    ["a1", [...VOCAB_A1, ...VOCAB_EXTRA_A1]],
-    ["a2", [...VOCAB_A2, ...VOCAB_EXTRA_A2]],
-    ["b1", [...VOCAB_B1, ...VOCAB_EXTRA_B1]],
-    ["b2", [...VOCAB_B2, ...VOCAB_EXTRA_B2]],
+    ["a1", [...VOCAB_A1, ...VOCAB_EXTRA_A1, ...VOCAB2_A1]],
+    ["a2", [...VOCAB_A2, ...VOCAB_EXTRA_A2, ...VOCAB2_A2]],
+    ["b1", [...VOCAB_B1, ...VOCAB_EXTRA_B1, ...VOCAB2_B1]],
+    ["b2", [...VOCAB_B2, ...VOCAB_EXTRA_B2, ...VOCAB2_B2]],
+    ["c1", [...VOCAB2_C1]],
   ];
   for (const [level, words] of vocabLevels) {
     for (const [word, meaning, category, exampleEn, exampleEs] of words) {
@@ -206,7 +212,7 @@ export async function runSeed(): Promise<void> {
     });
   }
 
-  for (const g of [...GRAMMAR_A, ...GRAMMAR_B, ...GRAMMAR_EXTRA]) {
+  for (const g of [...GRAMMAR_A, ...GRAMMAR_B, ...GRAMMAR_EXTRA, ...GRAMMAR_EXTRA2]) {
     await insertItem({
       slug: `grammar-${g.level}-${slugify(g.title)}`,
       jlptLevel: g.level,
@@ -228,6 +234,51 @@ export async function runSeed(): Promise<void> {
       difficulty: 2,
       status: "published",
     });
+  }
+
+
+  // Lecturas graduadas (módulo reading)
+  for (const r of READING_SEED_EN) {
+    await insertItem({
+      slug: r.slug,
+      jlptLevel: r.level,
+      module: "reading",
+      type: "reading",
+      content: { title: r.title, paragraphs: r.paragraphs, translations: r.translations, questions: r.questions },
+      difficulty: 2,
+      status: "published",
+    });
+  }
+
+  // Escritura guiada (módulo writing)
+  for (const w of WRITING_SEED_EN) {
+    await insertItem({
+      slug: w.slug,
+      jlptLevel: w.level,
+      module: "writing",
+      type: "writing",
+      content: { title: w.title, promptEs: w.promptEs, mustUse: w.mustUse, starters: w.starters, minWords: w.minWords, targetLabel: w.targetLabel, targetRegex: w.targetRegex },
+      difficulty: 2,
+      status: "published",
+    });
+  }
+
+  // Comprensión auditiva: derivada de las frases ejemplo del vocabulario
+  const vocabForListening = await db.select().from(items).where(eq(items.module, "vocabulary"));
+  for (const level of ["a1", "a2", "b1", "b2", "c1"]) {
+    const rows = vocabForListening.filter((r) => r.jlptLevel === level && (r.content as any).exampleEn).slice(0, 12);
+    for (const [i, row] of rows.entries()) {
+      const c = row.content as any;
+      await insertItem({
+        slug: `listening-${level}-${i}`,
+        jlptLevel: level,
+        module: "listening",
+        type: "listening",
+        content: { audioText: c.exampleEn, transcript: c.exampleEn, translation: c.exampleEs, word: c.word, meaning: c.meaning },
+        difficulty: 2,
+        status: "published",
+      });
+    }
   }
 
   // Mapas desde la BD

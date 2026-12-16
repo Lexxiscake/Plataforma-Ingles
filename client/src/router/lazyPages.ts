@@ -10,6 +10,9 @@ export const Verbs = lazy(() => import("../pages/modules/Verbs"));
 export const Grammar = lazy(() => import("../pages/modules/Grammar"));
 export const Idioms = lazy(() => import("../pages/modules/Idioms"));
 export const Tips = lazy(() => import("../pages/Tips"));
+export const Listening = lazy(() => import("../pages/Listening"));
+export const Reading = lazy(() => import("../pages/Reading"));
+export const Writing = lazy(() => import("../pages/Writing"));
 export const Exercises = lazy(() => import("../pages/exercises/Exercises"));
 export const ExamCatalog = lazy(() => import("../pages/exams/ExamCatalog"));
 export const ExamActive = lazy(() => import("../pages/exams/ExamActive"));
@@ -33,6 +36,9 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
   "/grammar": () => import("../pages/modules/Grammar"),
   "/idioms": () => import("../pages/modules/Idioms"),
   "/tips": () => import("../pages/Tips"),
+  "/listening": () => import("../pages/Listening"),
+  "/reading": () => import("../pages/Reading"),
+  "/writing": () => import("../pages/Writing"),
   "/exercises": () => import("../pages/exercises/Exercises"),
   "/exams": () => import("../pages/exams/ExamCatalog"),
   "/stats": () => import("../pages/stats/Stats"),

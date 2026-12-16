@@ -22,6 +22,9 @@ import {
   Stats,
   AdminContentList,
   DailyPlan,
+  Listening,
+  Reading,
+  Writing,
 } from "./router/lazyPages";
 
 // Login/Register van directos (primer paint); el resto con lazy() desde lazyPages,
@@ -44,6 +47,9 @@ export default function App() {
             <Route path="/grammar" element={<Grammar />} />
             <Route path="/idioms" element={<Idioms />} />
             <Route path="/tips" element={<Tips />} />
+            <Route path="/listening" element={<Listening />} />
+            <Route path="/reading" element={<Reading />} />
+            <Route path="/writing" element={<Writing />} />
             <Route path="/exercises" element={<Exercises />} />
             <Route path="/exams" element={<ExamCatalog />} />
             <Route path="/exams/active/:attemptId" element={<ExamActive />} />

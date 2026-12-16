@@ -11,7 +11,7 @@ export interface ContentItem {
   status: string;
 }
 
-async function listByModule(path: string, level?: string): Promise<ContentItem[]> {
+export async function listByModule(path: string, level?: string): Promise<ContentItem[]> {
   const qs = level ? `?level=${level}` : "";
   const res = await apiFetch(`/${path}${qs}`);
   const data = await res.json();
