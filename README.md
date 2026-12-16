@@ -69,9 +69,10 @@ corre como usuario `node` (no-root).
 npm run deploy:pi
 ```
 
-En la Pi el proyecto vive en `~/Plataforma-Ingles` con contenedores `english-*`;
-si convive con la plataforma de japonés, usa otro puerto público (`APP_PORT=4001`)
-en el despliegue. Los niveles CEFR se guardan en la columna `jlpt_level` heredada
+En la Pi el proyecto vive en `~/Plataforma-Ingles` con contenedores `english-*` y
+puerto público **4001 por defecto** (el 4000 lo ocupa la plataforma de japonés,
+con la que convive en la misma Raspberry: `nihongo-app` + `english-app`, cada una
+con su PostgreSQL en red interna). Los niveles CEFR se guardan en la columna `jlpt_level` heredada
 del esquema original (detalle interno, sin efecto en la interfaz).
 
 ## Estructura

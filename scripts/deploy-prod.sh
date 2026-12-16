@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Despliegue de producción EN la Raspberry Pi (lo invoca deploy-from-pc.ps1 o a mano).
 # Uso:  bash scripts/deploy-prod.sh
-# Variables opcionales: APP_PORT (4000), BIND_ADDRESS (0.0.0.0)
+# Variables opcionales: APP_PORT (4001 por defecto: el 4000 es de la plataforma de japonés), BIND_ADDRESS (0.0.0.0)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -30,7 +30,7 @@ echo "==> Levantando producción (app + db, sin puertos de db)…"
 $COMPOSE up -d --remove-orphans
 
 echo "==> Esperando a /health…"
-PORT="${APP_PORT:-4000}"
+PORT="${APP_PORT:-4001}"
 for i in $(seq 1 40); do
   if curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
     echo "    OK tras $((i * 3)) s"

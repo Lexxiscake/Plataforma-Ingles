@@ -13,7 +13,8 @@
 param(
   [string]$HostName = "servidor.local",
   [string]$User = "panfilo",
-  [string]$RemoteDir = "Plataforma-Ingles"
+  [string]$RemoteDir = "Plataforma-Ingles",
+  [int]$AppPort = 4001
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,7 +80,7 @@ scp -q $tarball "${target}:~/english-deploy.tar.gz"
 if ($LASTEXITCODE -ne 0) { throw 'SCP falló.' }
 
 Write-Host "==> Desplegando en la Pi (build Docker: puede tardar varios minutos)…"
-ssh $target "mkdir -p ~/$RemoteDir && tar -xzf ~/english-deploy.tar.gz -C ~/$RemoteDir && cd ~/$RemoteDir && bash scripts/deploy-prod.sh"
+ssh $target "mkdir -p ~/$RemoteDir && tar -xzf ~/english-deploy.tar.gz -C ~/$RemoteDir && cd ~/$RemoteDir && APP_PORT=$AppPort bash scripts/deploy-prod.sh"
 if ($LASTEXITCODE -ne 0) {
   Write-Warning "El despliegue falló. Logs: ssh $target 'cd ~/$RemoteDir && docker compose -f docker-compose.prod.yml logs --tail=80 app'"
   Write-Warning "Para volver al modo desarrollo: ssh $target 'cd ~/$RemoteDir && docker compose up -d'"
@@ -87,4 +88,4 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host ""
-Write-Host "==> Listo. Abre http://192.168.1.79:4000"
+Write-Host "==> Listo. Abre http://192.168.1.79:$AppPort"
