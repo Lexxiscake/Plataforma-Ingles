@@ -1,0 +1,24 @@
+{
+  "name": "plataforma-ingles",
+  "version": "1.0.0",
+  "private": true,
+  "author": "lexxiscake",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lexxiscake/Plataforma-Ingles.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "db:seed": "npm --prefix server run db:seed",
+    "deploy:pi": "powershell -ExecutionPolicy Bypass -File scripts/deploy-from-pc.ps1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

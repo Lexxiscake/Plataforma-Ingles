@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1782852719100,
+      "tag": "0000_stale_cammi",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1783039447665,
+      "tag": "0001_bright_payback",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783268676503,
+      "tag": "0002_panoramic_polaris",
+      "breakpoints": true
+    }
+  ]
+}

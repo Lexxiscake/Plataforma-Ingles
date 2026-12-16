@@ -1,0 +1,33 @@
+# Dependencias
+node_modules/
+**/node_modules/
+
+# Builds
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Variables de entorno — NUNCA subir secretos (solo .env.example)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Base de datos local embebida (PGlite) y datos
+server/data/
+data/
+**/pgdata/
+
+# Logs y temporales
+*.log
+npm-debug.log*
+coverage/
+.cache/
+.vite/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
