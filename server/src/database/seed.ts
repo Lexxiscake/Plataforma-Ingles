@@ -16,10 +16,15 @@ import { hashPassword } from "../utils/password";
 import { ALPHABET_SEED } from "./seed-alphabet";
 import { VOCAB_A1, VOCAB_A2, type VocabTuple } from "./seed-vocab-a";
 import { VOCAB_B1, VOCAB_B2 } from "./seed-vocab-b";
+import { VOCAB_EXTRA_A1, VOCAB_EXTRA_A2 } from "./seed-vocab-extra-a";
+import { VOCAB_EXTRA_B1, VOCAB_EXTRA_B2 } from "./seed-vocab-extra-b";
 import { IRREGULAR_VERBS } from "./seed-verbs";
+import { IRREGULAR_VERBS_EXTRA } from "./seed-verbs-extra";
 import { GRAMMAR_A } from "./seed-grammar-a";
 import { GRAMMAR_B } from "./seed-grammar-b";
+import { GRAMMAR_EXTRA } from "./seed-grammar-extra";
 import { IDIOM_SEED } from "./seed-idioms";
+import { IDIOMS_EXTRA } from "./seed-idioms-extra";
 
 function slugify(seed: string): string {
   return seed
@@ -31,13 +36,7 @@ function slugify(seed: string): string {
     .slice(0, 60);
 }
 
-interface Inserted {
-  id: string;
-  word: string;
-  meaning: string;
-}
-
-// MCQ determinista: respuesta correcta rotada entre posiciones para no sesgar.
+// MCQ determinista: rota la posición correcta entre opciones.
 function mcq(options: string[], correct: string): { options: string[]; correctIndex: number } {
   const all = [correct, ...options.filter((o) => o !== correct)].slice(0, 4);
   const pos = all.length > 1 ? (correct.length + all[0].length) % all.length : 0;
@@ -80,6 +79,42 @@ const GRAMMAR_EXAM_QUESTIONS: Record<string, { text: string; options: string[]; 
   ],
 };
 
+// Segunda tanda (examen oficial): bancos nuevos por nivel.
+const GRAMMAR_EXAM_B: Record<string, { text: string; options: string[]; correct: string }[]> = {
+  a1: [
+    { text: "She has two brothers. ___ brothers are twins.", options: ["She", "Her", "Hers", "Her's"], correct: "Her" },
+    { text: "___ is your birthday? — On June 5th.", options: ["When", "What time", "Where", "Who"], correct: "When" },
+    { text: "I ___ up at six every day.", options: ["get", "gets", "got", "getting"], correct: "get" },
+    { text: "There aren't ___ students today.", options: ["some", "any", "many of", "much"], correct: "any" },
+    { text: "He is ___ engineer.", options: ["a", "an", "the", "— (sin artículo)"], correct: "an" },
+    { text: "___ Fridays we have class.", options: ["In", "At", "On", "For"], correct: "On" },
+  ],
+  a2: [
+    { text: "I have known him ___ ten years.", options: ["since", "for", "from", "during"], correct: "for" },
+    { text: "She runs ___ than her brother.", options: ["fastest", "faster", "more fast", "the fastest"], correct: "faster" },
+    { text: "All ___ students passed.", options: ["of the", "the", "some", "any"], correct: "the" },
+    { text: "I study English ___ pass the exam.", options: ["for", "to", "at", "with"], correct: "to" },
+    { text: "It was ___ a beautiful day that we stayed outside.", options: ["so", "such", "such a", "too"], correct: "such a" },
+    { text: "___ you see the game last night?", options: ["Have", "Did", "Has", "Was"], correct: "Did" },
+  ],
+  b1: [
+    { text: "Can you tell me where ___?", options: ["is the bank", "the bank is", "does the bank", "the bank does"], correct: "the bank is" },
+    { text: "I got my hair ___ yesterday.", options: ["cut", "to cut", "cutting", "cuts"], correct: "cut" },
+    { text: "I wish I ___ more money.", options: ["have", "had", "will have", "am having"], correct: "had" },
+    { text: "___ , wash the rice. Then add water.", options: ["Because", "First", "So", "Although"], correct: "First" },
+    { text: "I do ___ you! (enfatizando que sí entiendo)", options: ["understand", "am understand", "understands", "to understand"], correct: "understand" },
+    { text: "She has been working here ___ 2019.", options: ["for", "since", "from", "during"], correct: "since" },
+  ],
+  b2: [
+    { text: "If you had listened, you ___ the answer now.", options: ["would know", "would have known", "will know", "knew"], correct: "would know" },
+    { text: "Never ___ I felt so proud.", options: ["have", "I have", "did", "do"], correct: "have" },
+    { text: "Walking home, ___ saw an accident.", options: ["an accident was seen", "I saw an accident", "was seen an accident", "saw an accident"], correct: "I saw an accident" },
+    { text: "It was Ana ___ told me the news.", options: ["which", "who", "whom", "that she"], correct: "who" },
+    { text: "She has ___ working since dawn.", options: ["been", "be", "being", "was"], correct: "been" },
+    { text: "He said he ___ call me the next day.", options: ["will", "would", "shall", "calls"], correct: "would" },
+  ],
+};
+
 export async function runSeed(): Promise<void> {
   await ensureSchema();
 
@@ -98,7 +133,7 @@ export async function runSeed(): Promise<void> {
     await db.insert(xpRules).values({ actionCode, xpValue }).onConflictDoNothing();
   }
 
-  // 2. Usuarios de ejemplo (demo estudiante y admin)
+  // 2. Usuarios demo/admin
   const existingDemo = await db.select().from(users).where(eq(users.email, "demo@english.local"));
   let demoUserId = existingDemo[0]?.id;
   if (!demoUserId) {
@@ -113,7 +148,6 @@ export async function runSeed(): Promise<void> {
       .returning();
     demoUserId = created.id;
   }
-
   const existingAdmin = await db.select().from(users).where(eq(users.email, "admin@english.local"));
   if (existingAdmin.length === 0) {
     await db.insert(users).values({
@@ -124,222 +158,191 @@ export async function runSeed(): Promise<void> {
     });
   }
 
-  // 3. Ítems de contenido si todavía no existen
-  const existingItems = await db.select().from(items).limit(1);
-  const vocabByLevel = new Map<string, Inserted[]>();
-  const verbInserted: { id: string; base: string; past: string; level: string }[] = [];
-  const grammarSlugToId = new Map<string, string>();
+  // 3. Ítems — idempotente por slug (en BD existente solo entran los nuevos)
+  const insertItem = (values: typeof items.$inferInsert) =>
+    db.insert(items).values(values).onConflictDoNothing();
 
-  if (existingItems.length === 0) {
-    for (const a of ALPHABET_SEED) {
-      await db
-        .insert(items)
-        .values({
-          slug: `alphabet-${a.letter.toLowerCase()}`,
-          jlptLevel: "a1",
-          module: "alphabet",
-          type: "alphabet",
-          content: {
-            letter: a.letter,
-            name: a.name,
-            exampleWord: a.exampleWord,
-            meaning: a.meaning,
-            exampleEn: a.exampleEn,
-            exampleEs: a.exampleEs,
-          },
-          difficulty: 1,
-          status: "published",
-        })
-        .onConflictDoNothing();
-    }
+  for (const a of ALPHABET_SEED) {
+    await insertItem({
+      slug: `alphabet-${a.letter.toLowerCase()}`,
+      jlptLevel: "a1",
+      module: "alphabet",
+      type: "alphabet",
+      content: { letter: a.letter, name: a.name, exampleWord: a.exampleWord, meaning: a.meaning, exampleEn: a.exampleEn, exampleEs: a.exampleEs },
+      difficulty: 1,
+      status: "published",
+    });
+  }
 
-    const vocabLevels: [string, VocabTuple[]][] = [
-      ["a1", VOCAB_A1],
-      ["a2", VOCAB_A2],
-      ["b1", VOCAB_B1],
-      ["b2", VOCAB_B2],
-    ];
-    for (const [level, words] of vocabLevels) {
-      const list: Inserted[] = [];
-      for (const [word, meaning, category, exampleEn, exampleEs] of words) {
-        const [inserted] = await db
-          .insert(items)
-          .values({
-            slug: `vocab-${slugify(word)}`,
-            jlptLevel: level,
-            module: "vocabulary",
-            type: "vocabulary",
-            content: { word, meaning, categoryLabel: category, exampleEn, exampleEs },
-            difficulty: 1,
-            status: "published",
-          })
-          .onConflictDoNothing()
-          .returning();
-        if (inserted) list.push({ id: inserted.id, word, meaning });
-      }
-      vocabByLevel.set(level, list);
-    }
-
-    for (const v of IRREGULAR_VERBS) {
-      const [inserted] = await db
-        .insert(items)
-        .values({
-          slug: `verb-${slugify(v.base)}`,
-          jlptLevel: v.level,
-          module: "verb",
-          type: "verb_irregular",
-          content: {
-            base: v.base,
-            past: v.past,
-            participle: v.participle,
-            meaning: v.meaning,
-            exampleEn: v.exampleEn,
-            exampleEs: v.exampleEs,
-          },
-          difficulty: 2,
-          status: "published",
-        })
-        .onConflictDoNothing()
-        .returning();
-      if (inserted) verbInserted.push({ id: inserted.id, base: v.base, past: v.past, level: v.level });
-    }
-
-    for (const g of [...GRAMMAR_A, ...GRAMMAR_B]) {
-      const slug = `grammar-${g.level}-${slugify(g.title)}`;
-      const [inserted] = await db
-        .insert(items)
-        .values({
-          slug,
-          jlptLevel: g.level,
-          module: "grammar",
-          type: "grammar",
-          content: {
-            title: g.title,
-            explanation: g.explanation,
-            examples: g.examples,
-            commonMistakes: g.mistakes,
-            tip: g.tip,
-          },
-          difficulty: 2,
-          status: "published",
-        })
-        .onConflictDoNothing()
-        .returning();
-      if (inserted) grammarSlugToId.set(slug, inserted.id);
-    }
-
-    for (const [i, idm] of IDIOM_SEED.entries()) {
-      await db
-        .insert(items)
-        .values({
-          slug: `idiom-${slugify(idm.idiom)}-${i}`,
-          jlptLevel: idm.level,
-          module: "idiom",
-          type: "idiom",
-          content: {
-            idiom: idm.idiom,
-            meaning: idm.meaning,
-            exampleEn: idm.exampleEn,
-            exampleEs: idm.exampleEs,
-            categoryLabel: idm.categoryLabel,
-          },
-          difficulty: 2,
-          status: "published",
-        })
-        .onConflictDoNothing();
-    }
-
-    // 4. Repasos pendientes iniciales para cuenta demo
-    const firstVocab = vocabByLevel.get("a1")?.[0];
-    const pastDate = new Date(Date.now() - 60 * 60 * 1000);
-    if (firstVocab) {
-      await db
-        .insert(reviews)
-        .values({
-          userId: demoUserId,
-          itemId: firstVocab.id,
-          easeFactor: 2.5,
-          intervalDays: 1,
-          nextReviewAt: pastDate,
-          correctCount: 1,
-          incorrectCount: 0,
-          lastReviewedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        })
-        .onConflictDoNothing();
-    }
-
-    // 5. Ejercicios derivados de los ítems (significado y pasado irregular)
-    const exerciseRows: { module: string; itemId: string; question: string; options: string[]; correctIndex: number }[] = [];
-    for (const [level, list] of vocabByLevel) {
-      list.slice(0, 12).forEach((item, i) => {
-        const distractors = [1, 2, 3].map((k) => list[(i + k * 7) % list.length]?.meaning).filter(Boolean) as string[];
-        const { options, correctIndex } = mcq(distractors, item.meaning);
-        exerciseRows.push({
-          module: "vocabulary",
-          itemId: item.id,
-          question: `¿Qué significa "${item.word}"? (${level.toUpperCase()})`,
-          options,
-          correctIndex,
-        });
+  const vocabLevels: [string, VocabTuple[]][] = [
+    ["a1", [...VOCAB_A1, ...VOCAB_EXTRA_A1]],
+    ["a2", [...VOCAB_A2, ...VOCAB_EXTRA_A2]],
+    ["b1", [...VOCAB_B1, ...VOCAB_EXTRA_B1]],
+    ["b2", [...VOCAB_B2, ...VOCAB_EXTRA_B2]],
+  ];
+  for (const [level, words] of vocabLevels) {
+    for (const [word, meaning, category, exampleEn, exampleEs] of words) {
+      await insertItem({
+        slug: `vocab-${slugify(word)}`,
+        jlptLevel: level,
+        module: "vocabulary",
+        type: "vocabulary",
+        content: { word, meaning, categoryLabel: category, exampleEn, exampleEs },
+        difficulty: 1,
+        status: "published",
       });
     }
-    verbInserted.slice(0, 24).forEach((v, i) => {
-      const distractors = [1, 2, 3].map((k) => verbInserted[(i + k * 11) % verbInserted.length]?.past).filter(Boolean) as string[];
-      const { options, correctIndex } = mcq(distractors, v.past);
-      exerciseRows.push({
-        module: "verb",
-        itemId: v.id,
-        question: `¿Cuál es el pasado de "${v.base}"?`,
-        options,
-        correctIndex,
-      });
+  }
+
+  for (const v of [...IRREGULAR_VERBS, ...IRREGULAR_VERBS_EXTRA]) {
+    await insertItem({
+      slug: `verb-${slugify(v.base)}`,
+      jlptLevel: v.level,
+      module: "verb",
+      type: "verb_irregular",
+      content: { base: v.base, past: v.past, participle: v.participle, meaning: v.meaning, exampleEn: v.exampleEn, exampleEs: v.exampleEs },
+      difficulty: 2,
+      status: "published",
+    });
+  }
+
+  for (const g of [...GRAMMAR_A, ...GRAMMAR_B, ...GRAMMAR_EXTRA]) {
+    await insertItem({
+      slug: `grammar-${g.level}-${slugify(g.title)}`,
+      jlptLevel: g.level,
+      module: "grammar",
+      type: "grammar",
+      content: { title: g.title, explanation: g.explanation, examples: g.examples, commonMistakes: g.mistakes, tip: g.tip },
+      difficulty: 2,
+      status: "published",
+    });
+  }
+
+  for (const [i, idm] of [...IDIOM_SEED, ...IDIOMS_EXTRA].entries()) {
+    await insertItem({
+      slug: `idiom-${slugify(idm.idiom)}-${i}`,
+      jlptLevel: idm.level,
+      module: "idiom",
+      type: "idiom",
+      content: { idiom: idm.idiom, meaning: idm.meaning, exampleEn: idm.exampleEn, exampleEs: idm.exampleEs, categoryLabel: idm.categoryLabel },
+      difficulty: 2,
+      status: "published",
+    });
+  }
+
+  // Mapas desde la BD
+  const allItems = await db.select().from(items);
+  const byModule = (m: string) => allItems.filter((r) => r.module === m);
+  const vocabByLevel = new Map<string, { id: string; word: string; meaning: string }[]>();
+  for (const level of ["a1", "a2", "b1", "b2"]) {
+    vocabByLevel.set(
+      level,
+      byModule("vocabulary")
+        .filter((r) => r.jlptLevel === level)
+        .map((r) => ({ id: r.id, word: String((r.content as any).word ?? ""), meaning: String((r.content as any).meaning ?? "") }))
+    );
+  }
+  const verbRows = byModule("verb").map((r) => ({
+    id: r.id,
+    base: String((r.content as any).base ?? ""),
+    past: String((r.content as any).past ?? ""),
+    level: r.jlptLevel,
+  }));
+
+  // 4. Repaso inicial demo
+  const firstVocab = vocabByLevel.get("a1")?.[0];
+  if (firstVocab) {
+    await db.insert(reviews).values({
+      userId: demoUserId, itemId: firstVocab.id, easeFactor: 2.5, intervalDays: 1,
+      nextReviewAt: new Date(Date.now() - 60 * 60 * 1000), correctCount: 1, incorrectCount: 0,
+      lastReviewedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    }).onConflictDoNothing();
+  }
+
+  // 5. Ejercicios derivados — deduplicados por pregunta
+  const exerciseRows: { module: string; itemId: string; question: string; options: string[]; correctIndex: number }[] = [];
+  for (const [level, list] of vocabByLevel) {
+    list.slice(0, 20).forEach((item, i) => {
+      const distractors = [1, 2, 3].map((k) => list[(i + k * 7) % list.length]?.meaning).filter(Boolean) as string[];
+      const { options, correctIndex } = mcq(distractors, item.meaning);
+      exerciseRows.push({ module: "vocabulary", itemId: item.id, question: `¿Qué significa "${item.word}"? (${level.toUpperCase()})`, options, correctIndex });
+    });
+  }
+  verbRows.slice(0, 40).forEach((v, i) => {
+    const distractors = [1, 2, 3].map((k) => verbRows[(i + k * 11) % verbRows.length]?.past).filter(Boolean) as string[];
+    const { options, correctIndex } = mcq(distractors, v.past);
+    exerciseRows.push({ module: "verb", itemId: v.id, question: `¿Cuál es el pasado de "${v.base}"?`, options, correctIndex });
+  });
+
+  const existingQuestions = new Set(
+    (await db.select().from(exercises)).map((e) => String((e.config as any)?.question ?? ""))
+  );
+  for (const ex of exerciseRows) {
+    if (existingQuestions.has(ex.question)) continue;
+    const [createdEx] = await db.insert(exercises).values({
+      module: ex.module, exerciseType: "multiple_choice",
+      config: { question: ex.question, options: ex.options, correctIndex: ex.correctIndex },
+    }).returning();
+    await db.insert(exerciseItems).values({ exerciseId: createdEx.id, itemId: ex.itemId, role: "primary" });
+    existingQuestions.add(ex.question);
+  }
+
+  // 6. Exámenes por nivel (se crean solo si falta el título)
+  const existingTitles = new Set((await db.select().from(exams)).map((e) => e.title));
+  const derivedVocabQs = (list: { word: string; meaning: string }[], offset: number, count: number) =>
+    list.slice(offset, offset + count).map((item, i) => {
+      const distractors = [1, 2, 3].map((k) => list[(i + k * 5 + 3) % list.length]?.meaning).filter(Boolean) as string[];
+      const { options } = mcq(distractors, item.meaning);
+      return { text: `¿Qué significa "${item.word}"?`, options, correct: item.meaning };
     });
 
-    for (const ex of exerciseRows) {
-      const [createdEx] = await db
-        .insert(exercises)
-        .values({ module: ex.module, exerciseType: "multiple_choice", config: { question: ex.question, options: ex.options, correctIndex: ex.correctIndex } })
-        .returning();
-      await db.insert(exerciseItems).values({ exerciseId: createdEx.id, itemId: ex.itemId, role: "primary" });
-    }
-
-    // 6. Exámenes por nivel CEFR (vocabulario derivado + gramática + verbos)
-    for (const [level, list] of vocabByLevel) {
-      const [exam] = await db
-        .insert(exams)
-        .values({
-          title: `Examen ${level.toUpperCase()} — Simulación completa`,
-          jlptLevel: level,
-          examType: "mini",
-          durationMinutes: level === "a1" ? 10 : 15,
-        })
-        .returning();
-
-      const [secVocab] = await db.insert(examSections).values({ examId: exam.id, sectionName: "Vocabulario", orderIndex: 1 }).returning();
-      const [secGrammar] = await db.insert(examSections).values({ examId: exam.id, sectionName: "Gramática", orderIndex: 2 }).returning();
-      const [secVerbs] = await db.insert(examSections).values({ examId: exam.id, sectionName: "Verbos", orderIndex: 3 }).returning();
-
-      const vocabQs = list.slice(12, 18).map((item, i) => {
-        const distractors = [1, 2, 3].map((k) => list[(i + k * 5 + 3) % list.length]?.meaning).filter(Boolean) as string[];
-        const { options } = mcq(distractors, item.meaning);
-        return { sectionId: secVocab.id, questionContent: { text: `¿Qué significa "${item.word}"?`, options }, correctAnswer: item.meaning };
-      });
-      await db.insert(examQuestions).values(vocabQs);
-
-      const gqs = (GRAMMAR_EXAM_QUESTIONS[level] ?? []).map((q) => ({
-        sectionId: secGrammar.id,
-        questionContent: { text: q.text, options: q.options },
-        correctAnswer: q.correct,
-      }));
-      if (gqs.length) await db.insert(examQuestions).values(gqs);
-
-      const levelVerbs = verbInserted.filter((v) => v.level === level || v.level === "a1");
-      const verbQs = levelVerbs.slice(0, 4).map((v, i) => {
-        const distractors = [1, 2, 3].map((k) => verbInserted[(i + k * 13) % verbInserted.length]?.past).filter(Boolean) as string[];
+  for (const level of ["a1", "a2", "b1", "b2"]) {
+    const list = vocabByLevel.get(level) ?? [];
+    const levelVerbs = verbRows.filter((v) => v.level === level || v.level === "a1");
+    const verbQsFor = (rows: typeof levelVerbs, n: number, offset: number) =>
+      rows.slice(offset, offset + n).map((v, i) => {
+        const distractors = [1, 2, 3].map((k) => verbRows[(i + k * 13) % verbRows.length]?.past).filter(Boolean) as string[];
         const { options } = mcq(distractors, v.past);
-        return { sectionId: secVerbs.id, questionContent: { text: `Pasado de "${v.base}":`, options }, correctAnswer: v.past };
+        return { text: `Pasado de "${v.base}":`, options, correct: v.past };
       });
-      if (verbQs.length) await db.insert(examQuestions).values(verbQs);
+
+    const defs: { title: string; minutes: number; sections: { name: string; qs: { text: string; options: string[]; correct: string }[] }[] }[] = [
+      {
+        title: `Examen ${level.toUpperCase()} — Simulación completa`,
+        minutes: level === "a1" ? 10 : 15,
+        sections: [
+          { name: "Vocabulario", qs: derivedVocabQs(list, 12, 6) },
+          { name: "Gramática", qs: (GRAMMAR_EXAM_QUESTIONS[level] ?? []).map((q) => ({ text: q.text, options: q.options, correct: q.correct })) },
+          { name: "Verbos", qs: verbQsFor(levelVerbs, 4, 0) },
+        ],
+      },
+      {
+        title: `Prueba oficial estilo ${level.toUpperCase()} — Gramática y vocabulario`,
+        minutes: 20,
+        sections: [
+          { name: "Vocabulario", qs: derivedVocabQs(list, 60, 8) },
+          { name: "Gramática", qs: (GRAMMAR_EXAM_B[level] ?? []).map((q) => ({ text: q.text, options: q.options, correct: q.correct })) },
+          { name: "Verbos", qs: verbQsFor(verbRows, 5, 20) },
+        ],
+      },
+    ];
+
+    for (const def of defs) {
+      if (existingTitles.has(def.title)) continue;
+      const [exam] = await db.insert(exams).values({
+        title: def.title, jlptLevel: level, examType: "mini", durationMinutes: def.minutes,
+      }).returning();
+      let order = 1;
+      for (const sec of def.sections) {
+        const [section] = await db.insert(examSections).values({ examId: exam.id, sectionName: sec.name, orderIndex: order++ }).returning();
+        if (sec.qs.length) {
+          await db.insert(examQuestions).values(sec.qs.map((q) => ({
+            sectionId: section.id,
+            questionContent: { text: q.text, options: q.options },
+            correctAnswer: q.correct,
+          })));
+        }
+      }
     }
   }
 }

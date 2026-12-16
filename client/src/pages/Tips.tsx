@@ -111,6 +111,66 @@ const TIPS: Tip[] = [
     ],
     example: "A la misma hora cada día + tu racha en el inicio = el hábito se mantiene solo.",
   },
+  {
+    title: "Lee libros graduados: la escalera invisible",
+    why: "Un libro de tu nivel (no de nativos) te da cientos de repeticiones naturales de las mismas 1000 palabras-core. Es el input comprensible más barato que existe.",
+    how: [
+      "Elige por nivel: A1 (historias de 500 palabras), A2, B1… sube un escalón cuando leas sin diccionario.",
+      "Lee 10 minutos con subtítulo mental en inglés: subraya solo lo que adivines mal.",
+      "Repite tu libro favorito (los buenos se releen mejor que uno nuevo aburrido).",
+    ],
+    example: "«The Little Prince» graduado A2: misma historia, vocabulario controlado, placer real.",
+  },
+  {
+    title: "Escribe 5 líneas al día (diario en inglés)",
+    why: "Escribir obliga a recuperar gramática (pasado, futuro) que escuchar no activa. Cinco líneas diarias son 1.800 frases al año: más práctica que muchos cursos.",
+    how: [
+      "Plantillas fijas: «Today I…», «Yesterday I…», «Tomorrow I will…».",
+      "Usa UNA estructura nueva por día de esta app (un tema de gramática).",
+      "No corrijas todo: marca solo el error que se repite y crea tu flashcard.",
+    ],
+    example: "«Today I cooked pasta. Yesterday I worked late. Tomorrow I will travel.» — tres tiempos en tres líneas.",
+  },
+  {
+    title: "Colocaciones: aprende «verbos + preposición» como un bloque",
+    why: "Los nativos no combinan palabras al azar: dicen depend on, interested in, good at. Aprender el bloque completo evita el 90% de los errores con preposiciones.",
+    how: [
+      "Cada verbo nuevo con su preposición: listen TO, wait FOR, belong TO, afraid OF.",
+      "Cada adjetivo con su preposición: proud OF, good AT, interested IN, married TO.",
+      "En flashcards, la respuesta es el bloque entero, no la palabra sola.",
+    ],
+    example: "«I'm interested in music» / «She's good at math» — bloques que nunca fallan.",
+  },
+  {
+    title: "Domina los números, fechas y la hora (tu vergüenza frecuente)",
+    why: "Son el 5% más usado en la vida real (citas, precios, horarios) y donde más se traban los hispanohablantes por la inversión 16 (sixteen ≠ seis-diez).",
+    how: [
+      "Cuenta en voz alta del 0 al 100 y los años (1999 = nineteen ninety-nine).",
+      "Di la hora cada vez que mires el reloj: «It's quarter past three».",
+      "Practica fechas: «on June 5th», «in 2020», «at 7 pm» con la escala in/on/at.",
+    ],
+    example: "«The meeting is on Friday, June 5th at half past three.» — fecha completa sin dudar.",
+  },
+  {
+    title: "Homófonos y pares confundibles (tu lista de caza)",
+    why: "their/there/they're, its/it's, to/too/two: se oyen igual y se escriben distinto. Detectándolos una vez, dejan de ser problema para siempre.",
+    how: [
+      "Aprende cada par con su truco: their = de ellos (lleva «heir» = herederos).",
+      "it's = it is (sustituye mentalmente: si cabe «it is», va con apóstrofo).",
+      "Al escribir, lee tu frase en voz alta buscando estos pares: suenan igual, se ven distinto.",
+    ],
+    example: "«Their car» (su coche de ellos) vs «There it is!» (¡ahí está!) vs «They're here» (ellos están aquí).",
+  },
+  {
+    title: "Estrategia de examen: responde lo que sabes, marca y sigue",
+    why: "En los exámenes tipo JLPT/TOEFL-Junior el tiempo manda: atascarte en una pregunta te roba tres fáciles. El orden inteligente vale más puntos que saber más gramática.",
+    how: [
+      "Primera vuelta: solo las seguras. Marca con una ✗ las dudosas.",
+      "Segunda vuelta: las dudosas con calma; elimina opciones imposibles primero.",
+      "Nunca dejes sin responder: eliminar 2 opciones deja 50/50, responder siempre suma.",
+    ],
+    example: "En los simulacros de esta app: escanea todo el examen una vez antes de responder la primera.",
+  },
 ];
 
 export default function Tips() {

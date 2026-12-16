@@ -44,6 +44,9 @@ for i in $(seq 1 40); do
   sleep 3
 done
 
+echo "==> Sembrando/actualizando contenido (idempotente: solo ítems nuevos)…"
+$COMPOSE exec -T app node dist/database/seed.js || echo "    (el seed falló; revisa los logs del contenedor)"
+
 echo "==> Limpiando imágenes huérfanas de builds anteriores…"
 docker image prune -f >/dev/null 2>&1 || true
 
