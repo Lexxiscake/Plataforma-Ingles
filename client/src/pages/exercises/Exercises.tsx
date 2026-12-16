@@ -137,8 +137,8 @@ export default function Exercises() {
             const isSelected = selectedOption === opt;
             const isCorrectOpt = opt === correctAnswer;
             let style = "border-border text-text-primary";
-            if (feedback && isCorrectOpt) style = "border-green-500 bg-green-50 text-green-800";
-            else if (feedback && isSelected && !isCorrectOpt) style = "border-red-500 bg-red-50 text-red-800";
+            if (feedback && isCorrectOpt) style = "border-success bg-success-soft text-success font-medium";
+            else if (feedback && isSelected && !isCorrectOpt) style = "border-danger bg-danger-soft text-danger";
             return (
               <button
                 key={opt}
@@ -153,8 +153,15 @@ export default function Exercises() {
         </div>
         {feedback && (
           <div className="mt-5 text-center">
-            <p className={`text-sm font-medium mb-3 ${feedback.correct ? "text-green-700" : "text-red-700"}`}>
+            <p className={`text-sm font-medium mb-2 ${feedback.correct ? "text-success" : "text-danger"}`}>
               {feedback.correct ? `¡Correcto!${feedback.xpAwarded ? ` +${feedback.xpAwarded} XP` : ""}` : "Incorrecto, intenta de nuevo o continúa."}
+            </p>
+            <p className="text-xs text-text-secondary leading-relaxed mb-4">
+              {(current.config as any).explanation
+                ? String((current.config as any).explanation)
+                : feedback.correct
+                  ? "Fijado: repítelo en voz alta una vez y seguirá en tu repaso espaciado."
+                  : `La respuesta correcta era: «${correctAnswer}». Queda registrada para repasarla pronto.`}
             </p>
             <button onClick={handleNext} className="px-4 py-2 bg-text-primary text-bg-primary rounded-md text-sm">
               {feedback.correct ? "Siguiente" : "Continuar"}

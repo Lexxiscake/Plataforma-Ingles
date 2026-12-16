@@ -1,7 +1,7 @@
 import { MouseEvent, useState } from "react";
 import { IconVolume } from "./Icons";
 
-export function speakJapanese(text: string): boolean {
+export function speakJapanese(text: string, rate = 0.92): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) {
     return false;
   }
@@ -11,9 +11,29 @@ export function speakJapanese(text: string): boolean {
   // Voz inglesa si el sistema ofrece una (mejor pronunciación que la genérica).
   const englishVoice = window.speechSynthesis.getVoices().find((v) => v.lang?.toLowerCase().startsWith("en"));
   if (englishVoice) utter.voice = englishVoice;
-  utter.rate = 0.92;
+  utter.rate = rate;
   window.speechSynthesis.speak(utter);
   return true;
+}
+
+// Audio lento para diseccionar sonidos difíciles antes de memorizarlos.
+export function speakSlow(text: string): boolean {
+  return speakJapanese(text, 0.55);
+}
+
+export function SlowButton({ text, className = "" }: { text?: string | null; className?: string }) {
+  if (!text || typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); speakSlow(text); }}
+      title="Escuchar lento"
+      aria-label="Escuchar lento"
+      className={`inline-flex shrink-0 items-center justify-center rounded-md px-2 py-1 text-[11px] font-medium text-text-muted hover:text-text-primary hover:bg-bg-tertiary transition-colors ${className}`}
+    >
+      Lento
+    </button>
+  );
 }
 
 export function AudioButton({ text, className = "" }: { text?: string | null; className?: string }) {

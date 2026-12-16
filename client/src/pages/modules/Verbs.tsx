@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../../components/ModuleHeader";
 import { LessonPlayer, LessonEntry } from "../../components/LessonPlayer";
-import { AudioButton } from "../../components/AudioButton";
+import { AudioButton, speakJapanese } from "../../components/AudioButton";
 import { IconSearch, IconStar } from "../../components/Icons";
 import { listVerbs, ContentItem } from "../../services/contentService";
 import { listFavorites } from "../../services/favoriteService";
@@ -125,7 +125,14 @@ export default function Verbs() {
                 {tenseRows(c).map((r) => (
                   <div key={r.tense} className="grid grid-cols-[1fr_1fr_1fr] gap-x-2 px-3 py-2 border-t border-border text-[13px]">
                     <span className="text-text-muted">{r.tense}</span>
-                    <span className="text-text-primary font-medium">{r.i}</span>
+                    <button
+                      type="button"
+                      title="Escuchar esta forma"
+                      onClick={() => speakJapanese(r.i)}
+                      className="text-text-primary font-medium text-left rounded px-1 -mx-1 hover:bg-bg-secondary transition-colors"
+                    >
+                      {r.i}
+                    </button>
                     <span className="text-text-secondary">{r.heSheIt}</span>
                   </div>
                 ))}

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../components/ModuleHeader";
-import { speakJapanese } from "../components/AudioButton";
+import { speakJapanese, speakSlow } from "../components/AudioButton";
 import { IconCheck } from "../components/Icons";
 import { listByModule, ContentItem } from "../services/contentService";
 import { submitReview } from "../services/reviewService";
@@ -139,7 +139,14 @@ export default function Listening() {
         >
           ▶
         </button>
-        <p className="text-xs text-text-muted mb-5 tabular-nums">Reproducciones: {plays}</p>
+        <p className="text-xs text-text-muted mb-2 tabular-nums">Reproducciones: {plays}</p>
+        <button
+          type="button"
+          onClick={() => speakSlow(String(c.audioText ?? c.transcript ?? ""))}
+          className="mb-5 px-3 py-1.5 rounded-full border border-border text-xs font-medium text-text-secondary hover:border-border-strong hover:text-text-primary transition-all active:scale-95"
+        >
+          Escuchar lento
+        </button>
 
         {phase === "listen" && (
           <button

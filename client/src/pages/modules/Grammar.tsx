@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../../components/ModuleHeader";
-import { AudioButton } from "../../components/AudioButton";
+import { AudioButton, SlowButton } from "../../components/AudioButton";
 import { IconCheck } from "../../components/Icons";
 import { listGrammar, ContentItem } from "../../services/contentService";
 
@@ -106,7 +106,10 @@ export default function Grammar() {
                         <p className="text-base text-text-primary leading-snug">{ex.en}</p>
                         <p className="text-xs text-text-muted mt-0.5">{ex.es}</p>
                       </div>
-                      <AudioButton text={ex.en} />
+                      <span className="flex shrink-0 items-center gap-1">
+                        <SlowButton text={ex.en} />
+                        <AudioButton text={ex.en} />
+                      </span>
                     </div>
                   ))}
                 </div>

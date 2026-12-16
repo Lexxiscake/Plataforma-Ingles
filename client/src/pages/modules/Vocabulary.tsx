@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../../components/ModuleHeader";
 import { LessonPlayer, LessonEntry } from "../../components/LessonPlayer";
-import { AudioButton } from "../../components/AudioButton";
+import { AudioButton, SlowButton } from "../../components/AudioButton";
 import { IconSearch, IconStar } from "../../components/Icons";
 import { listVocabulary, ContentItem } from "../../services/contentService";
 import { listFavorites } from "../../services/favoriteService";
@@ -90,7 +90,10 @@ export default function Vocabulary() {
                 <p className="text-sm text-text-primary leading-snug">{c.exampleEn}</p>
                 <p className="text-xs text-text-muted">{c.exampleEs}</p>
               </div>
-              <AudioButton text={c.exampleEn ?? entry.front} />
+              <span className="flex shrink-0 items-center gap-1">
+                <SlowButton text={c.exampleEn ?? entry.front} />
+                <AudioButton text={c.exampleEn ?? entry.front} />
+              </span>
             </div>
           );
         }}

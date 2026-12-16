@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../components/ModuleHeader";
-import { AudioButton } from "../components/AudioButton";
+import { AudioButton, SlowButton } from "../components/AudioButton";
 import { IconCheck, IconChevronLeft } from "../components/Icons";
 import { listByModule, ContentItem } from "../services/contentService";
 import { submitReview } from "../services/reviewService";
@@ -121,7 +121,10 @@ function PassageView({ item, onExit }: { item: ContentItem; onExit: () => void }
                 <p className="text-[15px] text-text-primary leading-relaxed">{p}</p>
                 {translations[i] && <p className="text-xs text-text-muted mt-1 leading-relaxed">{translations[i]}</p>}
               </div>
-              <AudioButton text={p} className="shrink-0 mt-0.5" />
+              <span className="flex shrink-0 items-center gap-1 mt-0.5">
+                <SlowButton text={p} />
+                <AudioButton text={p} />
+              </span>
             </div>
           ))}
         </div>
