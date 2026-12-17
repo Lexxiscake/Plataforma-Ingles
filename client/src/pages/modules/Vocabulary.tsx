@@ -6,6 +6,7 @@ import { LessonPlayer, LessonEntry } from "../../components/LessonPlayer";
 import { AudioButton, SlowButton } from "../../components/AudioButton";
 import { IconSearch, IconStar } from "../../components/Icons";
 import { listVocabulary, ContentItem } from "../../services/contentService";
+import { QuizMode, makeOptions, type QuizQuestion } from "../../components/QuizMode";
 import { listFavorites } from "../../services/favoriteService";
 
 const LEVELS = ["a1", "a2", "b1", "b2"] as const;
@@ -19,6 +20,29 @@ export default function Vocabulary() {
   const [loading, setLoading] = useState(true);
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
   const [studyAt, setStudyAt] = useState<number | null>(null);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizRun, setQuizRun] = useState(0);
+  function buildQuiz(): QuizQuestion[] {
+    const pool = visible.length >= 4 ? visible : filtered;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 12);
+    return shuffled.map((item, qi) => {
+      const c = item.content;
+      const others = pool.filter((p) => p.id !== item.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      const mode = qi % 3;
+      if (mode === 1) {
+        const { options, correctIndex } = makeOptions(String(c.word ?? ""), others.map((o) => String(o.content.word ?? "")));
+        return { id: `${item.id}-q`, itemId: item.id, prompt: c.meaning ?? "", promptSub: "¿Qué palabra en inglés es?", options, correctIndex };
+      }
+      if (mode === 2) {
+        const { options, correctIndex } = makeOptions(c.meaning ?? "", others.map((o) => o.content.meaning ?? ""));
+        return { id: `${item.id}-q`, itemId: item.id, prompt: "Escucha la palabra y elige su significado", audioText: String(c.word ?? ""), options, correctIndex, explanation: c.exampleEn ? `En contexto: “${c.exampleEn}”` : undefined };
+      }
+      const { options, correctIndex } = makeOptions(c.meaning ?? "", others.map((o) => o.content.meaning ?? ""));
+      return { id: `${item.id}-q`, itemId: item.id, prompt: String(c.word ?? ""), options, correctIndex };
+    });
+  }
+  const quizQuestions = useMemo(() => (quizOpen ? buildQuiz() : []), [quizOpen, quizRun]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   useEffect(() => {
     setLoading(true);
@@ -72,6 +96,10 @@ export default function Vocabulary() {
     [visible]
   );
 
+  if (quizOpen) {
+    return <QuizMode title={`Quiz de Vocabulario ${level.toUpperCase()}`} questions={quizQuestions} onExit={() => setQuizOpen(false)} onRestart={() => setQuizRun((r) => r + 1)} />;
+  }
+
   if (studyAt !== null) {
     return (
       <LessonPlayer
@@ -112,6 +140,14 @@ export default function Vocabulary() {
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <LevelPills levels={LEVELS} value={level} onChange={setLevel} ariaLabel="Nivel MCER" />
+          <button
+            type="button"
+            disabled={loading || visible.length === 0}
+            onClick={() => setQuizOpen(true)}
+            className="px-4 py-2 rounded-full border border-accent text-accent bg-accent-soft text-xs font-medium transition-all active:scale-95 disabled:opacity-50 ml-auto"
+          >
+            Quiz
+          </button>
             <button
               type="button"
               disabled={loading || visible.length === 0}

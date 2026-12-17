@@ -6,6 +6,7 @@ import { LessonPlayer, LessonEntry } from "../../components/LessonPlayer";
 import { AudioButton } from "../../components/AudioButton";
 import { IconStar } from "../../components/Icons";
 import { listIdioms, ContentItem } from "../../services/contentService";
+import { QuizMode, makeOptions, type QuizQuestion } from "../../components/QuizMode";
 import { listFavorites } from "../../services/favoriteService";
 
 const LEVELS = ["all", "a1", "a2", "b1", "b2"] as const;
@@ -16,6 +17,24 @@ export default function Idioms() {
   const [loading, setLoading] = useState(true);
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
   const [studyAt, setStudyAt] = useState<number | null>(null);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizRun, setQuizRun] = useState(0);
+  function buildQuiz(): QuizQuestion[] {
+    const pool = items.length >= 4 ? items : items;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 12);
+    return shuffled.map((item, qi) => {
+      const c = item.content;
+      const others = pool.filter((p) => p.id !== item.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      if (qi % 2 === 1) {
+        const { options, correctIndex } = makeOptions(String(c.idiom ?? ""), others.map((o) => String(o.content.idiom ?? "")));
+        return { id: `${item.id}-q`, itemId: item.id, prompt: c.meaning ?? "", promptSub: "¿Qué expresión en inglés es?", options, correctIndex, explanation: c.exampleEn ? `En contexto: “${c.exampleEn}”` : undefined };
+      }
+      const { options, correctIndex } = makeOptions(c.meaning ?? "", others.map((o) => o.content.meaning ?? ""));
+      return { id: `${item.id}-q`, itemId: item.id, prompt: String(c.idiom ?? ""), audioText: String(c.idiom ?? ""), options, correctIndex };
+    });
+  }
+  const quizQuestions = useMemo(() => (quizOpen ? buildQuiz() : []), [quizOpen, quizRun]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   useEffect(() => {
     setLoading(true);
@@ -46,6 +65,10 @@ export default function Idioms() {
       })),
     [items]
   );
+
+  if (quizOpen) {
+    return <QuizMode title={"Quiz de Expresiones"} questions={quizQuestions} onExit={() => setQuizOpen(false)} onRestart={() => setQuizRun((r) => r + 1)} />;
+  }
 
   if (studyAt !== null) {
     return (
@@ -81,6 +104,14 @@ export default function Idioms() {
       >
         <div className="flex flex-wrap items-center gap-2">
           <LevelPills levels={LEVELS} value={level} onChange={setLevel} ariaLabel="Nivel MCER" />
+          <button
+            type="button"
+            disabled={loading || items.length === 0}
+            onClick={() => setQuizOpen(true)}
+            className="px-4 py-2 rounded-full border border-accent text-accent bg-accent-soft text-xs font-medium transition-all active:scale-95 disabled:opacity-50 ml-auto"
+          >
+            Quiz
+          </button>
           <button
             type="button"
             disabled={loading || items.length === 0}

@@ -7,6 +7,7 @@ import { LessonPlayer, LessonEntry } from "../../components/LessonPlayer";
 import { AudioButton } from "../../components/AudioButton";
 import { IconStar } from "../../components/Icons";
 import { listAlphabet, ContentItem } from "../../services/contentService";
+import { QuizMode, makeOptions, type QuizQuestion } from "../../components/QuizMode";
 import { listFavorites } from "../../services/favoriteService";
 
 export default function Alphabet() {
@@ -15,6 +16,29 @@ export default function Alphabet() {
   const [search, setSearch] = useState("");
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
   const [studyAt, setStudyAt] = useState<number | null>(null);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizRun, setQuizRun] = useState(0);
+  function buildQuiz(): QuizQuestion[] {
+    const pool = items.length >= 4 ? items : filtered;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 12);
+    return shuffled.map((item, qi) => {
+      const c = item.content;
+      const others = pool.filter((p) => p.id !== item.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      const mode = qi % 3;
+      if (mode === 1) {
+        const { options, correctIndex } = makeOptions(String(c.exampleWord ?? ""), others.map((o) => String(o.content.exampleWord ?? "")));
+        return { id: `${item.id}-q`, itemId: item.id, prompt: String(c.letter ?? ""), promptSub: "¿Con qué palabra empieza esta letra?", options, correctIndex, explanation: `${c.letter} suena como en «${c.exampleWord}» (${c.meaning}).` };
+      }
+      if (mode === 2) {
+        const { options, correctIndex } = makeOptions(String(c.letter ?? ""), others.map((o) => String(o.content.letter ?? "")));
+        return { id: `${item.id}-q`, itemId: item.id, prompt: "Escucha la letra y elígela", audioText: String(c.letter ?? ""), options, correctIndex };
+      }
+      const { options, correctIndex } = makeOptions(String(c.name ?? ""), others.map((o) => String(o.content.name ?? "")));
+      return { id: `${item.id}-q`, itemId: item.id, prompt: String(c.letter ?? ""), promptSub: "¿Cómo se nombra esta letra?", options, correctIndex, explanation: `La letra ${c.letter} se nombra «${c.name}».` };
+    });
+  }
+  const quizQuestions = useMemo(() => (quizOpen ? buildQuiz() : []), [quizOpen, quizRun]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   useEffect(() => {
     setLoading(true);
@@ -55,6 +79,10 @@ export default function Alphabet() {
       })),
     [filtered]
   );
+
+  if (quizOpen) {
+    return <QuizMode title={"Quiz del Abecedario"} questions={quizQuestions} onExit={() => setQuizOpen(false)} onRestart={() => setQuizRun((r) => r + 1)} />;
+  }
 
   if (studyAt !== null) {
     return (
@@ -97,6 +125,14 @@ export default function Alphabet() {
             aria-label="Buscar letra"
             className="flex-1 min-w-0 border border-border rounded-lg px-3 py-2.5 text-sm bg-surface outline-none focus:border-accent transition-colors"
           />
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            onClick={() => setQuizOpen(true)}
+            className="px-4 py-2.5 rounded-lg border border-accent text-accent bg-accent-soft text-sm font-medium transition-all active:scale-[0.97] disabled:opacity-50 shrink-0"
+          >
+            Quiz
+          </button>
           <button
             type="button"
             disabled={filtered.length === 0}
