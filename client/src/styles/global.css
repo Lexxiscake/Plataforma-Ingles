@@ -11,7 +11,7 @@
   --color-border-strong: #CCC4B8;
   --color-text-primary: #1F1D1A;
   --color-text-secondary: #5D574F;
-  --color-text-muted: #8E877D;
+  --color-text-muted: #716B60; /* contraste >=4.5:1 (WCAG AA) */
 
   --color-accent: #36557D;
   --color-accent-hover: #2A4465;
@@ -48,7 +48,7 @@
   --color-border-strong: #45413C;
   --color-text-primary: #F2EFE9;
   --color-text-secondary: #ACA59B;
-  --color-text-muted: #767067;
+  --color-text-muted: #948B7D; /* contraste >=4.5:1 (WCAG AA) */
 
   --color-accent: #7A9BC4;
   --color-accent-hover: #90AED3;

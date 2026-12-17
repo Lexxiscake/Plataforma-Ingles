@@ -25,7 +25,9 @@ async function pickNewItems(userId: string, module: string, level: string | null
   if (level) conditions.push(eq(items.jlptLevel, level));
   if (reviewedIds.length > 0) conditions.push(notInArray(items.id, reviewedIds));
 
-  return db.select().from(items).where(and(...conditions)).orderBy(sql`RANDOM()`).limit(limit);
+  // Secuencial por orden de inserción (currículo): primero lo básico no repasado,
+  // respetando prerrequisitos en vez de muestreo aleatorio para principiantes.
+  return db.select().from(items).where(and(...conditions)).orderBy(items.createdAt, items.id).limit(limit);
 }
 
 async function buildSections(userId: string, level: string): Promise<Record<string, PlanSection>> {

@@ -55,7 +55,7 @@ export function LevelPills({
           type="button"
           onClick={() => onChange(lvl)}
           aria-pressed={value === lvl}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all duration-150 active:scale-95 ${
+          className={`px-3.5 py-2.5 min-h-[40px] rounded-full text-xs font-medium border transition-all duration-150 active:scale-95 ${
             value === lvl
               ? "bg-accent text-accent-fg border-accent shadow-card"
               : "bg-surface text-text-secondary border-border hover:border-border-strong hover:text-text-primary"

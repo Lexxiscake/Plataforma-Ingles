@@ -17,6 +17,10 @@ export const contentService = {
     return itemRepository.listByFilters({ module, jlptLevel });
   },
 
+  listSearch(module: string, opts: { level?: string; q?: string; page?: number; limit?: number }) {
+    return itemRepository.listSearch({ module, jlptLevel: opts.level, q: opts.q, page: opts.page, limit: opts.limit });
+  },
+
   async getById(id: string) {
     const item = await itemRepository.findById(id);
     if (!item) throw new AppError(404, "NOT_FOUND", "Ítem no encontrado.");

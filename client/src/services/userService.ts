@@ -27,6 +27,23 @@ export async function changeUserPassword(currentPassword: string, newPassword: s
   }
 }
 
+export async function exportUserData() {
+  const res = await apiFetch("/user/export");
+  if (!res.ok) throw new Error("No se pudieron exportar tus datos");
+  return res.json();
+}
+
+export async function deleteUserAccount(password: string) {
+  const res = await apiFetch("/user/account", {
+    method: "DELETE",
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error?.message ?? "No se pudo borrar la cuenta");
+  }
+}
+
 export async function getUserStats(range = "30d") {
   const res = await apiFetch(`/user/stats?range=${range}`);
   return res.json();

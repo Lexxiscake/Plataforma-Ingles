@@ -101,3 +101,23 @@ export const WRITING_SEED_EN: WritingSeed[] = [
     targetRegex: "\\b(was|were)\\s+\\w+ing\\b",
   },
 ];
+
+// Respuesta modelo por prompt (un ejemplo correcto, no la única respuesta válida)
+export const WRITING_MODEL_ANSWERS: Record<string, string> = {
+  "writing-my-day-a1":
+    "Every day I wake up at six. I take a shower and eat bread and eggs for breakfast. I work from nine to five. In the evening I read a book and I sleep at eleven.",
+  "writing-my-weekend-a1":
+    "On weekends I usually stay home with my family. I like to cook pasta and watch a movie with my friends. My sister plays football and I read in the park.",
+  "writing-last-holiday-a2":
+    "Last year I went to the beach with my family. The weather was sunny and hot. We swam in the sea, ate fish, and visited a small village. It was the best holiday of my life.",
+  "writing-plans-a2":
+    "Next year I'm going to travel to Japan and learn Japanese. I will also save money for a new computer. I'm going to study English every day because I want a better job.",
+  "writing-experience-b1":
+    "I have never flown in an airplane before last summer. The first time I traveled, I was very nervous because I had never left my country. Since then I have traveled to three countries and I have never forgotten that feeling.",
+  "writing-compare-b1":
+    "My city is bigger and noisier than the small town where I was born. People here are more hurried, but the food is better. The most beautiful part of my city is the old square in spring.",
+  "writing-opinion-b2":
+    "Although remote work saves commuting time, it can be lonely. However, many companies have discovered that workers are more productive at home. Therefore, I believe a hybrid model is the best option.",
+  "writing-change-b2":
+    "My life changed when I started working nights. While I was sleeping during the day, my friends were awake, and I missed everything. Since then I have organized my schedule better and I have felt healthier.",
+};

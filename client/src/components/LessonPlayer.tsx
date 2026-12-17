@@ -34,15 +34,20 @@ export function LessonPlayer({
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(false);
   const [stats, setStats] = useState({ again: 0, hard: 0, easy: 0 });
+  const [failed, setFailed] = useState<LessonEntry[]>([]);
+  const [retryEntries, setRetryEntries] = useState<LessonEntry[] | null>(null);
+  const activeEntries = retryEntries ?? entries;
 
   useEffect(() => {
     setIndex(startIndex);
     setRevealed(false);
     setFinished(false);
     setStats({ again: 0, hard: 0, easy: 0 });
+    setFailed([]);
+    setRetryEntries(null);
   }, [startIndex, entries]);
 
-  if (entries.length === 0) {
+  if (activeEntries.length === 0) {
     return (
       <div className="max-w-[520px] mx-auto text-center py-10">
         <p className="text-sm text-text-secondary mb-4">No hay ítems para estudiar con este filtro.</p>
@@ -57,9 +62,9 @@ export function LessonPlayer({
     );
   }
 
-  const total = entries.length;
+  const total = activeEntries.length;
   const clamped = Math.min(index, total - 1);
-  const current = entries[clamped];
+  const current = activeEntries[clamped];
   const done = finished ? total : clamped;
   const pct = Math.round((done / total) * 100);
 
@@ -73,6 +78,9 @@ export function LessonPlayer({
         hard: s.hard + (quality === 3 ? 1 : 0),
         easy: s.easy + (quality === 5 ? 1 : 0),
       }));
+      if (quality === 0) {
+        setFailed((prev) => (prev.some((f) => f.id === current.id) ? prev : [...prev, current]));
+      }
       setRevealed(false);
       if (clamped + 1 >= total) {
         setFinished(true);
@@ -88,7 +96,19 @@ export function LessonPlayer({
 
   function restart() {
     setStats({ again: 0, hard: 0, easy: 0 });
+    setFailed([]);
+    setRetryEntries(null);
     setIndex(startIndex);
+    setRevealed(false);
+    setFinished(false);
+  }
+
+  function retryFailed() {
+    if (failed.length === 0) return;
+    setRetryEntries(failed);
+    setFailed([]);
+    setStats({ again: 0, hard: 0, easy: 0 });
+    setIndex(0);
     setRevealed(false);
     setFinished(false);
   }
@@ -144,6 +164,20 @@ export function LessonPlayer({
               A repasar · {stats.again}
             </span>
           </div>
+          {failed.length > 0 && (
+            <div className="mb-6 text-left rounded-xl border border-border bg-bg-secondary px-4 py-3">
+              <p className="text-xs font-medium text-text-secondary mb-2">
+                Te costaron ({failed.length}): {failed.map((f) => f.front).join(" · ")}
+              </p>
+              <button
+                type="button"
+                onClick={retryFailed}
+                className="w-full py-2 rounded-lg bg-danger-soft text-danger text-sm font-medium transition-all active:scale-[0.98]"
+              >
+                Repasar solo estos {failed.length}
+              </button>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row justify-center gap-2">
             <button
               type="button"

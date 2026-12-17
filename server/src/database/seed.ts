@@ -13,6 +13,7 @@ import {
   reviews,
 } from "./schema";
 import { hashPassword } from "../utils/password";
+import { randomBytes } from "crypto";
 import { ALPHABET_SEED } from "./seed-alphabet";
 import { VOCAB_A1, VOCAB_A2, type VocabTuple } from "./seed-vocab-a";
 import { VOCAB_B1, VOCAB_B2 } from "./seed-vocab-b";
@@ -29,7 +30,8 @@ import { VOCAB2_B1, VOCAB2_B2, VOCAB2_C1 } from "./seed-vocab-extra2-b";
 import { GRAMMAR_EXTRA2 } from "./seed-grammar-extra2";
 import { IDIOMS_EXTRA } from "./seed-idioms-extra";
 import { READING_SEED_EN } from "./seed-reading";
-import { WRITING_SEED_EN } from "./seed-writing";
+import { WRITING_SEED_EN, WRITING_MODEL_ANSWERS } from "./seed-writing";
+import { DIALOGUES_EN } from "./seed-dialogues";
 
 function slugify(seed: string): string {
   return seed
@@ -163,6 +165,17 @@ export async function runSeed(): Promise<void> {
     });
   }
 
+  // En producción las cuentas demo quedan inhabilitadas (contraseña aleatoria
+  // desconocida + rol estudiante): nadie puede entrar a una cuenta compartida.
+  if (process.env.NODE_ENV === "production") {
+    for (const email of ["demo@english.local", "admin@english.local"]) {
+      await db
+        .update(users)
+        .set({ passwordHash: await hashPassword(randomBytes(32).toString("hex")), role: "student" })
+        .where(eq(users.email, email));
+    }
+  }
+
   // 3. Ítems — idempotente por slug (en BD existente solo entran los nuevos)
   const insertItem = (values: typeof items.$inferInsert) =>
     db.insert(items).values(values).onConflictDoNothing();
@@ -257,10 +270,19 @@ export async function runSeed(): Promise<void> {
       jlptLevel: w.level,
       module: "writing",
       type: "writing",
-      content: { title: w.title, promptEs: w.promptEs, mustUse: w.mustUse, starters: w.starters, minWords: w.minWords, targetLabel: w.targetLabel, targetRegex: w.targetRegex },
+      content: { title: w.title, promptEs: w.promptEs, mustUse: w.mustUse, starters: w.starters, minWords: w.minWords, targetLabel: w.targetLabel, targetRegex: w.targetRegex, modelAnswer: WRITING_MODEL_ANSWERS[w.slug] ?? "" },
       difficulty: 2,
       status: "published",
     });
+  }
+
+  // Backfill: prompts ya sembrados sin respuesta modelo
+  for (const row of await db.select().from(items).where(eq(items.module, "writing"))) {
+    const model = WRITING_MODEL_ANSWERS[row.slug];
+    const content = row.content as Record<string, unknown>;
+    if (model && !content.modelAnswer) {
+      await db.update(items).set({ content: { ...content, modelAnswer: model } }).where(eq(items.id, row.id));
+    }
   }
 
   // Comprensión auditiva: derivada de las frases ejemplo del vocabulario
@@ -279,6 +301,19 @@ export async function runSeed(): Promise<void> {
         status: "published",
       });
     }
+  }
+
+  // Diálogos de comprensión auditiva (módulo listening, formato especial)
+  for (const d of DIALOGUES_EN) {
+    await insertItem({
+      slug: `dialogue-${d.slug}`,
+      jlptLevel: d.level,
+      module: "listening",
+      type: "listening_dialogue",
+      content: { dialogue: d.lines, question: d.question, options: d.options, correctIndex: d.correctIndex, audioText: d.lines.map((l) => l.text).join(" "), meaning: d.question, transcript: d.lines[0]?.text ?? "", translation: d.lines[0]?.translation ?? "" },
+      difficulty: 2,
+      status: "published",
+    });
   }
 
   // Mapas desde la BD
@@ -311,18 +346,18 @@ export async function runSeed(): Promise<void> {
   }
 
   // 5. Ejercicios derivados — deduplicados por pregunta
-  const exerciseRows: { module: string; itemId: string; question: string; options: string[]; correctIndex: number }[] = [];
+  const exerciseRows: { module: string; itemId: string; question: string; options: string[]; correctIndex: number; explanation?: string }[] = [];
   for (const [level, list] of vocabByLevel) {
     list.slice(0, 20).forEach((item, i) => {
       const distractors = [1, 2, 3].map((k) => list[(i + k * 7) % list.length]?.meaning).filter(Boolean) as string[];
       const { options, correctIndex } = mcq(distractors, item.meaning);
-      exerciseRows.push({ module: "vocabulary", itemId: item.id, question: `¿Qué significa "${item.word}"? (${level.toUpperCase()})`, options, correctIndex });
+      exerciseRows.push({ module: "vocabulary", itemId: item.id, question: `¿Qué significa "${item.word}"? (${level.toUpperCase()})`, options, correctIndex, explanation: `«${item.word}» significa ${item.meaning}.` });
     });
   }
   verbRows.slice(0, 40).forEach((v, i) => {
     const distractors = [1, 2, 3].map((k) => verbRows[(i + k * 11) % verbRows.length]?.past).filter(Boolean) as string[];
     const { options, correctIndex } = mcq(distractors, v.past);
-    exerciseRows.push({ module: "verb", itemId: v.id, question: `¿Cuál es el pasado de "${v.base}"?`, options, correctIndex });
+    exerciseRows.push({ module: "verb", itemId: v.id, question: `¿Cuál es el pasado de "${v.base}"?`, options, correctIndex, explanation: `El pasado de ${v.base} es ${v.past}.` });
   });
 
   const existingQuestions = new Set(
@@ -332,7 +367,7 @@ export async function runSeed(): Promise<void> {
     if (existingQuestions.has(ex.question)) continue;
     const [createdEx] = await db.insert(exercises).values({
       module: ex.module, exerciseType: "multiple_choice",
-      config: { question: ex.question, options: ex.options, correctIndex: ex.correctIndex },
+      config: { question: ex.question, options: ex.options, correctIndex: ex.correctIndex, ...(ex.explanation ? { explanation: ex.explanation } : {}) },
     }).returning();
     await db.insert(exerciseItems).values({ exerciseId: createdEx.id, itemId: ex.itemId, role: "primary" });
     existingQuestions.add(ex.question);

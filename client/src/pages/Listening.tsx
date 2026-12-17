@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../components/ModuleHeader";
-import { speakJapanese, speakSlow } from "../components/AudioButton";
+import { AudioButton, speakJapanese, speakSlow, SlowButton } from "../components/AudioButton";
 import { IconCheck } from "../components/Icons";
 import { listByModule, ContentItem } from "../services/contentService";
 import { submitReview } from "../services/reviewService";
@@ -79,6 +79,7 @@ export default function Listening() {
   }
 
   const c = current.content;
+  const dialogue: any[] | null = Array.isArray(c.dialogue) ? c.dialogue : null;
   const pct = items.length ? Math.round((index / items.length) * 100) : 0;
 
   function play() {
@@ -148,7 +149,62 @@ export default function Listening() {
           Escuchar lento
         </button>
 
-        {phase === "listen" && (
+        {dialogue && (
+          <div className="text-left space-y-3 animate-enter">
+            <p className="text-sm font-medium text-text-primary">Escucha el diálogo línea a línea y responde:</p>
+            {dialogue.map((line: any, i: number) => (
+              <div key={i} className="flex items-start justify-between gap-2 rounded-lg border border-border bg-bg-secondary px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-accent">{line.speaker}</p>
+                  <p className="text-sm text-text-primary leading-snug">{line.text}</p>
+                  <p className="text-xs text-text-muted">{line.translation}</p>
+                </div>
+                <span className="flex shrink-0 items-center gap-1">
+                  <SlowButton text={line.text} />
+                  <AudioButton text={line.text} />
+                </span>
+              </div>
+            ))}
+            <p className="text-sm font-medium text-text-primary pt-1">{String(c.question ?? "")}</p>
+            <div className="space-y-1.5">
+              {(c.options as string[]).map((opt: string, oi: number) => {
+                const isCorrect = oi === Number(c.correctIndex ?? -1);
+                const wasPicked = picked === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={picked !== null}
+                    onClick={() => setPicked(opt)}
+                    className={`w-full px-3.5 py-2.5 rounded-lg border text-sm text-left transition-all ${
+                      picked === null
+                        ? "border-border hover:border-border-strong hover:bg-bg-secondary"
+                        : isCorrect
+                          ? "border-success bg-success-soft text-success font-medium"
+                          : wasPicked
+                            ? "border-danger bg-danger-soft text-danger"
+                            : "border-border text-text-muted"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {picked !== null && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void finish(picked === (c.options as string[])[Number(c.correctIndex ?? -1)] ? 5 : 0)}
+                className="w-full py-2.5 bg-accent hover:bg-accent-hover text-accent-fg rounded-lg text-sm font-medium transition-all active:scale-[0.98] disabled:opacity-50"
+              >
+                {busy ? "Guardando…" : "Terminar y registrar"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {!dialogue && phase === "listen" && (
           <button
             type="button"
             onClick={() => setPhase("choice")}
@@ -158,7 +214,7 @@ export default function Listening() {
           </button>
         )}
 
-        {phase === "choice" && (
+        {!dialogue && phase === "choice" && (
           <div className="space-y-2 text-left animate-enter">
             <p className="text-sm font-medium text-text-primary mb-1">¿Qué significa la palabra clave de la frase?</p>
             {options.map((opt) => {
@@ -196,7 +252,7 @@ export default function Listening() {
           </div>
         )}
 
-        {phase === "dictation" && (
+        {!dialogue && phase === "dictation" && (
           <div className="text-left animate-enter">
             <p className="text-sm font-medium text-text-primary mb-2">Escribe exactamente lo que escuchaste:</p>
             <textarea

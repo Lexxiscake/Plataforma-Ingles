@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../services/apiClient";
 import { useAuthStore } from "../store/authStore";
+import { updateUserProfile } from "../services/userService";
+import { IconCheck } from "../components/Icons";
 
 interface GamificationProfile {
   level: number;
   xpTotal: number;
   streakCount: number;
   nextLevelXp: number;
+  achievements?: { badgeId: string }[];
 }
 
 interface Mission {
@@ -25,6 +28,15 @@ const MISSION_LABEL: Record<string, string> = {
   module_time: "Minutos de práctica",
   accuracy: "Respuestas correctas",
 };
+
+// Ruta guiada: el orden recomendado para un principiante (check = insignia ganada).
+const ROUTE_STEPS = [
+  { badge: "alphabet_master", label: "Abecedario completo", desc: "Las 26 letras con su sonido", path: "/alphabet" },
+  { badge: "words_100", label: "Vocabulario A1–A2", desc: "100 palabras dominadas", path: "/vocabulary" },
+  { badge: "verbs_50", label: "Verbos y tiempos", desc: "50 verbos irregulares con sus tiempos", path: "/verbs" },
+  { badge: "vocab_500", label: "Gramática y expresiones", desc: "300 palabras + modismos reales", path: "/idioms" },
+  { badge: "exam_first_pass", label: "Primer examen aprobado", desc: "Simulacro con 70% o más", path: "/exams" },
+] as const;
 
 const QUICK_MODULES = [
   { path: "/alphabet", mark: "Aa", name: "Abecedario" },
@@ -60,6 +72,24 @@ export default function Dashboard() {
   const xpProgress = profile
     ? Math.min(100, Math.max(0, Math.round(((profile.xpTotal - currentFloorXp) / levelSpan) * 100)))
     : 0;
+
+  const earnedIds = new Set((profile?.achievements ?? []).map((a) => a.badgeId));
+  const isNewUser = profile !== null && profile.xpTotal === 0;
+  const firstOpenStep = ROUTE_STEPS.findIndex((s) => !earnedIds.has(s.badge));
+  const [goalLevel, setGoalLevel] = useState<string>(
+    () => (user?.preferences?.goalLevel as string | undefined) ?? "a1"
+  );
+  const setUser = useAuthStore((s) => s.setUser);
+
+  async function saveGoal(level: string) {
+    setGoalLevel(level);
+    try {
+      const updated = await updateUserProfile({
+        preferences: { ...(user?.preferences ?? {}), goalLevel: level },
+      });
+      if (user) setUser({ ...user, preferences: updated.preferences });
+    } catch { /* la meta local ya quedó aplicada en la UI */ }
+  }
 
   return (
     <div className="space-y-6">
@@ -178,6 +208,78 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Onboarding mínimo: solo para quien acaba de registrarse (0 XP) */}
+      {isNewUser && (
+        <section className="rounded-2xl border border-accent/30 bg-accent-soft px-5 py-5 animate-enter">
+          <h2 className="text-base font-medium text-text-primary mb-1">Empieza aquí</h2>
+          <p className="text-sm text-text-secondary mb-4">
+            No necesitas saber nada: sigue la ruta en orden y en 20 minutos al día llegarás lejos.
+          </p>
+          <ol className="space-y-2.5 mb-4">
+            <li className="flex gap-2.5 text-sm"><span className="font-bold text-accent">1.</span><span><Link to="/alphabet" className="font-medium text-accent hover:underline">Abecedario</Link> — las 26 letras con audio, en una sesión corta.</span></li>
+            <li className="flex gap-2.5 text-sm"><span className="font-bold text-accent">2.</span><span><Link to="/vocabulary" className="font-medium text-accent hover:underline">Vocabulario A1</Link> — saludos y palabras de cada día, con frases.</span></li>
+            <li className="flex gap-2.5 text-sm"><span className="font-bold text-accent">3.</span><span><Link to="/tips" className="font-medium text-accent hover:underline">Tips</Link> — cómo estudiar para no olvidar (5 minutos de lectura).</span></li>
+          </ol>
+          <p className="text-xs font-medium text-text-secondary mb-2">Tu meta (puedes cambiarla cuando quieras en Ajustes):</p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Meta de nivel">
+            {["a1", "a2", "b1", "b2"].map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => void saveGoal(lvl)}
+                aria-pressed={goalLevel === lvl}
+                className={`px-3.5 py-2 min-h-[40px] rounded-full text-xs font-medium border transition-all active:scale-95 ${
+                  goalLevel === lvl
+                    ? "bg-accent text-accent-fg border-accent"
+                    : "bg-surface text-text-secondary border-border hover:border-border-strong"
+                }`}
+              >
+                {lvl.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Ruta de aprendizaje guiada */}
+      <section className="bg-surface border border-border rounded-2xl shadow-card p-5">
+        <h2 className="text-sm font-medium text-text-primary mb-1">Tu ruta</h2>
+        <p className="text-xs text-text-muted mb-4">El orden recomendado para no perderte. La marca ✓ aparece al ganar la insignia.</p>
+        <ol className="space-y-1">
+          {ROUTE_STEPS.map((step, i) => {
+            const done = earnedIds.has(step.badge);
+            const isNext = i === firstOpenStep;
+            return (
+              <li key={step.path + step.label}>
+                <Link
+                  to={step.path}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all active:scale-[0.99] ${
+                    isNext ? "bg-accent-soft border border-accent/40" : "border border-transparent hover:bg-bg-secondary"
+                  }`}
+                >
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold tabular-nums shrink-0 ${
+                      done ? "bg-success-soft text-success" : isNext ? "bg-accent text-accent-fg" : "bg-bg-tertiary text-text-secondary"
+                    }`}
+                  >
+                    {done ? <IconCheck size={13} /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-sm ${done ? "text-text-muted line-through" : "font-medium text-text-primary"}`}>{step.label}</span>
+                    <span className="block text-xs text-text-muted truncate">{step.desc}</span>
+                  </span>
+                  {isNext && (
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent text-accent-fg text-[10px] font-bold uppercase tracking-wide">
+                      Siguiente paso
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       {/* Accesos directos a módulos */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 stagger-children">

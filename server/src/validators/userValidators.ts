@@ -5,6 +5,10 @@ export const updateProfileSchema = z.object({
   preferences: z.record(z.unknown()).optional(),
 });
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Confirma tu contraseña actual."),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8),

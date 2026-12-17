@@ -1,5 +1,8 @@
 // Motor de gamificación — GAMIFICATION.md. Solo lectura/agregación de estado;
 // nunca invocable de forma aislada desde HTTP para otorgar XP (§1, API.md §8).
+import { eq, and, gt, isNotNull, sql } from "drizzle-orm";
+import { db } from "../database/connection";
+import { reviews, items, examAttempts } from "../database/schema";
 import { xpRuleRepository } from "../repositories/xpRuleRepository";
 import { achievementRepository } from "../repositories/achievementRepository";
 import { dailyMissionRepository } from "../repositories/dailyMissionRepository";
@@ -27,12 +30,8 @@ const MISSION_CATALOG: { type: string; target: number }[] = [
   { type: "accuracy", target: 10 },
 ];
 
-// Catálogo de logros mecánicamente evaluables HOY con los datos existentes.
-// GAMIFICATION.md §4 define más badges (hitos de vocabulario/verbos)
-// que requieren contenido real de Fase 9 (aún no sembrado) para poder evaluarse —
-// se dejan sin implementar aquí a propósito, no se inventa su condición.
-// TODO (Fase 9+): agregar alphabet_master, words_100/500, verbs_50,
-// exam_first_pass, exam_perfect una vez exista contenido/exámenes reales que evaluar.
+// Insignias por hitos reales (evaluadas tras cada XP): los criterios coinciden
+// con el catálogo visible en el Perfil — nada de insignias imposibles.
 const STREAK_BADGES: { streak: number; badgeId: string }[] = [
   { streak: 7, badgeId: "streak_7" },
   { streak: 30, badgeId: "streak_30" },
@@ -55,6 +54,12 @@ export const gamificationService = {
     const newXpTotal = user.xpTotal + rule.xpValue;
     const newLevel = calculateLevel(newXpTotal);
     const updated = await userRepository.addXpAndSetLevel(userId, rule.xpValue, newLevel);
+
+    try {
+      await gamificationService.checkAchievements(userId);
+    } catch {
+      // Las insignias nunca deben romper el flujo de XP/repaso
+    }
 
     return { xpAwarded: rule.xpValue, xpTotal: updated.xpTotal, level: updated.level };
   },
@@ -85,6 +90,40 @@ export const gamificationService = {
     }
 
     return updated;
+  },
+
+  // Insignias por hitos: se evalúan tras cada acción con XP y se otorgan una sola vez.
+  async checkAchievements(userId: string) {
+    const owned = new Set((await achievementRepository.listForUser(userId)).map((a) => a.badgeId));
+    const grant = async (badgeId: string, ok: boolean) => {
+      if (ok && !owned.has(badgeId)) await achievementRepository.grant(userId, badgeId);
+    };
+
+    const countMastered = async (module?: string, level?: string) => {
+      const conds = [eq(reviews.userId, userId), gt(reviews.correctCount, 0)];
+      if (module) conds.push(eq(items.module, module));
+      if (level) conds.push(eq(items.jlptLevel, level));
+      const rows = await db
+        .select({ n: sql<number>`count(distinct ${reviews.itemId})::int` })
+        .from(reviews)
+        .innerJoin(items, eq(reviews.itemId, items.id))
+        .where(and(...conds));
+      return rows[0]?.n ?? 0;
+    };
+
+    await grant("first_lesson", (await countMastered()) >= 1);
+    await grant("alphabet_master", (await countMastered("alphabet")) >= 26);
+    await grant("words_100", (await countMastered("vocabulary")) >= 100);
+    await grant("verbs_50", (await countMastered("verb")) >= 50);
+    await grant("vocab_500", (await countMastered("vocabulary")) >= 300);
+    await grant("level_b2", (await countMastered("vocabulary", "b2")) >= 20);
+
+    const attempts = await db
+      .select({ score: examAttempts.score })
+      .from(examAttempts)
+      .where(and(eq(examAttempts.userId, userId), isNotNull(examAttempts.submittedAt)));
+    await grant("exam_first_pass", attempts.some((a) => (a.score ?? 0) >= 70));
+    await grant("exam_perfect", attempts.some((a) => a.score === 100));
   },
 
   // Misiones diarias — generación on-demand idempotente, DATABASE_ADDENDUM_v1.1.md §6

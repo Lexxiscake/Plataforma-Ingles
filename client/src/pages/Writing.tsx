@@ -1,12 +1,12 @@
 // Redacción corta con corrección guiada por patrones: requisitos del prompt,
-// estructura objetivo y errores típicos detectados con explicación.
-import { useMemo, useState } from "react";
+// estructura objetivo, errores típicos con explicación y respuesta modelo.
+import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { ModuleHeader, LevelPills } from "../components/ModuleHeader";
+import { AudioButton } from "../components/AudioButton";
 import { IconCheck } from "../components/Icons";
 import { listByModule, ContentItem } from "../services/contentService";
 import { submitReview } from "../services/reviewService";
-import { useEffect } from "react";
 
 const LEVELS = ["all", "a1", "a2", "b1", "b2"] as const;
 
@@ -28,7 +28,7 @@ const PAST_FORMS: Record<string, string> = {
   pay: "paid", send: "sent", teach: "taught", bring: "brought", catch: "caught", choose: "chose", forget: "forgot",
 };
 
-function analyze(text: string, item: ContentItem): Finding[] {
+function analyze(text: string): Finding[] {
   const findings: Finding[] = [];
   const trimmed = text.trim();
   if (!trimmed) return findings;
@@ -45,19 +45,14 @@ function analyze(text: string, item: ContentItem): Finding[] {
   if (/ {2,}/.test(text)) {
     findings.push({ wrong: "doble espacio", right: "un espacio", explanation: "En inglés digital se usa un solo espacio entre palabras." });
   }
-  const anMatch = text.match(/\b(a|an)\s+([a-z]+)/gi);
-  if (anMatch) {
-    for (const m of anMatch) {
-      const mm = m.match(/\b(a|an)\s+([a-z]+)/i);
-      if (!mm) continue;
-      const article = mm[1].toLowerCase();
-      const next = mm[2].toLowerCase();
-      const vowelSound = /^[aeiou]/.test(next) && !next.startsWith("uni") && !next.startsWith("one");
-      if (article === "a" && vowelSound) {
-        findings.push({ wrong: m, right: `an ${next}`, explanation: "Antes de sonido vocálico va «an»: an apple, an hour." });
-      } else if (article === "an" && !vowelSound) {
-        findings.push({ wrong: m, right: `a ${next}`, explanation: "Antes de sonido consonántico va «a»: a book (an solo precede a vocal)." });
-      }
+  for (const m of text.matchAll(/\b(a|an)\s+([a-z]+)/gi)) {
+    const article = m[1].toLowerCase();
+    const next = m[2].toLowerCase();
+    const vowelSound = /^[aeiou]/.test(next) && !next.startsWith("uni") && !next.startsWith("one");
+    if (article === "a" && vowelSound) {
+      findings.push({ wrong: m[0], right: `an ${next}`, explanation: "Antes de sonido vocálico va «an»: an apple, an hour." });
+    } else if (article === "an" && !vowelSound) {
+      findings.push({ wrong: m[0], right: `a ${next}`, explanation: "Antes de sonido consonántico va «a»: an solo precede a vocal." });
     }
   }
   const thirdRe = new RegExp(`\\b(he|she|it)\\s+(${THIRD_PERSON_BASES.join("|")})\\b`, "gi");
@@ -72,8 +67,7 @@ function analyze(text: string, item: ContentItem): Finding[] {
   }
   if (/\b(yesterday|last night|last week|last year)\b/i.test(text)) {
     for (const [base, past] of Object.entries(PAST_FORMS)) {
-      const re = new RegExp(`\\b${base}\\b`, "i");
-      if (re.test(text) && !new RegExp(`\\b${past}\\b`, "i").test(text)) {
+      if (new RegExp(`\\b${base}\\b`, "i").test(text) && !new RegExp(`\\b${past}\\b`, "i").test(text)) {
         findings.push({
           wrong: `…${base}… (con ayer)`,
           right: `…${past}…`,
@@ -88,7 +82,6 @@ function analyze(text: string, item: ContentItem): Finding[] {
   if (/\bdid\s+to\b/i.test(text)) {
     findings.push({ wrong: "did to…", right: "did + verbo base", explanation: "Tras did el verbo va en su forma base, sin «to» y sin pasado." });
   }
-  void item;
   return findings.slice(0, 8);
 }
 
@@ -116,7 +109,7 @@ export default function Writing() {
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
-  const findings = useMemo(() => (selected ? analyze(text, selected) : []), [text, selected]);
+  const findings = useMemo(() => analyze(text), [text]);
 
   const requirementChecks = useMemo(() => {
     if (!selected) return [];
@@ -132,7 +125,7 @@ export default function Writing() {
       try {
         checks.push({
           label: `Estructura objetivo: ${selected.content.targetLabel ?? "estructura del tema"}`,
-          ok: new RegExp(selected.content.targetRegex, "i").test(text),
+          ok: new RegExp(String(selected.content.targetRegex), "i").test(text),
         });
       } catch { /* regex inválida en datos: se ignora */ }
     }
@@ -286,9 +279,22 @@ export default function Writing() {
                     {busy ? "Guardando…" : "Entregar y registrar en mi repaso"}
                   </button>
                 ) : (
-                  <p className="flex items-center justify-center gap-2 rounded-lg bg-success-soft text-success px-4 py-3 text-sm font-medium">
-                    <IconCheck size={16} /> Redacción registrada: suma XP y vuelve en tu repaso espaciado.
-                  </p>
+                  <>
+                    <p className="flex items-center justify-center gap-2 rounded-lg bg-success-soft text-success px-4 py-3 text-sm font-medium">
+                      <IconCheck size={16} /> Redacción registrada: suma XP y vuelve en tu repaso espaciado.
+                    </p>
+                    {selected.content.modelAnswer && (
+                      <div className="rounded-xl border border-border bg-bg-secondary px-4 py-3 animate-enter">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-text-muted mb-1">
+                          Respuesta modelo (un ejemplo correcto, no la única válida)
+                        </p>
+                        <p className="text-sm text-text-primary leading-relaxed">{String(selected.content.modelAnswer)}</p>
+                        <div className="flex justify-end mt-1">
+                          <AudioButton text={String(selected.content.modelAnswer)} />
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

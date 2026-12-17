@@ -49,6 +49,33 @@ export const changePassword: RequestHandler = async (req, res, next) => {
   }
 };
 
+// GET /user/export — descarga de todos tus datos (JSON)
+export const exportData: RequestHandler = async (req, res, next) => {
+  try {
+    const userId = (req as any).user.sub;
+    res.json(await userRepository.getExportData(userId));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// DELETE /user/account — borrado permanente con confirmación de contraseña (cascade en BD)
+export const deleteAccount: RequestHandler = async (req, res, next) => {
+  try {
+    const userId = (req as any).user.sub;
+    const { password } = req.body;
+    const user = await userRepository.findById(userId);
+    if (!user) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Usuario no encontrado." } });
+    const valid = await comparePassword(password, user.passwordHash);
+    if (!valid) throw new AppError(401, "INVALID_CREDENTIALS", "La contraseña es incorrecta.");
+    await userRepository.deleteUser(userId);
+    res.clearCookie("refresh_token", { httpOnly: true, secure: req.secure, sameSite: "strict", path: "/" });
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const getStats: RequestHandler = async (req, res, next) => {
   try {
     const userId = (req as any).user.sub;

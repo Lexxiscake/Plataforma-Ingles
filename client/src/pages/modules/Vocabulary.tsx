@@ -201,7 +201,7 @@ function CategoryPill({ label, count, active, onClick }: { label: string; count:
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all duration-150 active:scale-95 ${
+      className={`shrink-0 px-3 py-2 min-h-[40px] rounded-full text-xs font-medium border transition-all duration-150 active:scale-95 ${
         active
           ? "bg-accent text-accent-fg border-accent"
           : "bg-surface text-text-secondary border-border hover:border-border-strong hover:text-text-primary"

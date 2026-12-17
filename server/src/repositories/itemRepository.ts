@@ -1,4 +1,4 @@
-import { eq, and, SQL } from "drizzle-orm";
+import { eq, and, sql, SQL } from "drizzle-orm";
 import { db } from "../database/connection";
 import { items } from "../database/schema";
 
@@ -32,6 +32,29 @@ export const itemRepository = {
     if (filters.module) conditions.push(eq(items.module, filters.module));
     if (filters.status) conditions.push(eq(items.status, filters.status));
     return conditions.length ? db.select().from(items).where(and(...conditions)) : db.select().from(items);
+  },
+
+  // Búsqueda en servidor + paginación (q busca en todo el JSON de contenido)
+  async listSearch(filters: ItemFilters & { q?: string; page?: number; limit?: number }) {
+    const conditions: SQL[] = [eq(items.status, filters.status ?? "published")];
+    if (filters.jlptLevel) conditions.push(eq(items.jlptLevel, filters.jlptLevel));
+    if (filters.module) conditions.push(eq(items.module, filters.module));
+    if (filters.q) conditions.push(sql`${items.content}::text ILIKE ${`%${filters.q}%`}`);
+    const page = Math.max(1, filters.page ?? 1);
+    const limit = Math.min(200, Math.max(1, filters.limit ?? 50));
+    const where = and(...conditions);
+    const [{ value: total }] = await db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(items)
+      .where(where);
+    const rows = await db
+      .select()
+      .from(items)
+      .where(where)
+      .orderBy(items.createdAt, items.id)
+      .limit(limit)
+      .offset((page - 1) * limit);
+    return { data: rows, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
   },
 
   create(data: {

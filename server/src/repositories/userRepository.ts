@@ -1,6 +1,6 @@
 import { eq, or, sql } from "drizzle-orm";
 import { db } from "../database/connection";
-import { users } from "../database/schema";
+import { users, reviews, userFavorites, userNotes, examAttempts, achievements, dailyMissions } from "../database/schema";
 
 export const userRepository = {
   findByEmail(email: string) {
@@ -46,6 +46,33 @@ export const userRepository = {
     if (data.username !== undefined) patch.username = data.username;
     if (data.preferences !== undefined) patch.preferences = data.preferences;
     return db.update(users).set(patch).where(eq(users.id, userId)).returning().then((r) => r[0]);
+  },
+
+  deleteUser(userId: string) {
+    return db.delete(users).where(eq(users.id, userId));
+  },
+
+  async getExportData(userId: string) {
+    const user = await this.findById(userId);
+    const [reviewRows, favoriteRows, noteRows, attemptRows, achievementRows, missionRows] = await Promise.all([
+      db.select().from(reviews).where(eq(reviews.userId, userId)),
+      db.select().from(userFavorites).where(eq(userFavorites.userId, userId)),
+      db.select().from(userNotes).where(eq(userNotes.userId, userId)),
+      db.select().from(examAttempts).where(eq(examAttempts.userId, userId)),
+      db.select().from(achievements).where(eq(achievements.userId, userId)),
+      db.select().from(dailyMissions).where(eq(dailyMissions.userId, userId)),
+    ]);
+    const { passwordHash: _omit, ...safeUser } = user ?? {};
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: safeUser,
+      reviews: reviewRows,
+      favorites: favoriteRows,
+      notes: noteRows,
+      examAttempts: attemptRows,
+      achievements: achievementRows,
+      dailyMissions: missionRows,
+    };
   },
 
   updatePasswordHash(userId: string, passwordHash: string) {
