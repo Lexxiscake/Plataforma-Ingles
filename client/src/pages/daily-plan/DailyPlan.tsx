@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "../../components/PageSkeleton";
 import { getTodayPlan, submitPlanQuiz, DailyPlan as Plan, PlanItem } from "../../services/dailyPlanService";
+import { getUserProfile } from "../../services/userService";
 import { Modal } from "../../components/Modal";
 import { AudioButton } from "../../components/AudioButton";
 import { IconCheck } from "../../components/Icons";
@@ -13,6 +14,16 @@ function itemFront(content: any): string {
 
 export default function DailyPlan() {
   const [level, setLevel] = useState<(typeof LEVELS)[number]>("a1");
+
+  // La meta guardada en Ajustes manda: el plan arranca en tu nivel objetivo.
+  useEffect(() => {
+    getUserProfile()
+      .then((p) => {
+        const g = p?.preferences?.goalLevel as string | undefined;
+        if (g && (LEVELS as readonly string[]).includes(g)) setLevel(g as (typeof LEVELS)[number]);
+      })
+      .catch(() => {});
+  }, []);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loading, setLoading] = useState(true);
   const [peekItem, setPeekItem] = useState<PlanItem | null>(null);

@@ -146,8 +146,12 @@ export function LessonPlayer({
 
       {finished ? (
         <div className="bg-surface border border-border rounded-2xl shadow-card p-8 text-center animate-enter">
-          <div className="mx-auto w-14 h-14 rounded-full bg-success-soft text-success flex items-center justify-center animate-pop mb-4">
-            <IconCheck size={26} />
+          <div className="relative flex justify-center mb-4">
+            <span aria-hidden="true" className="absolute w-14 h-14 rounded-full bg-success/30 animate-ping" />
+            <span aria-hidden="true" className="absolute w-14 h-14 rounded-full bg-success/20 animate-ping" style={{ animationDelay: "0.35s" }} />
+            <div className="relative w-14 h-14 rounded-full bg-success-soft text-success flex items-center justify-center animate-pop">
+              <IconCheck size={26} />
+            </div>
           </div>
           <h2 className="text-xl font-medium text-text-primary mb-1">¡Sesión completada!</h2>
           <p className="text-sm text-text-secondary mb-5">

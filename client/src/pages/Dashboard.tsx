@@ -128,6 +128,13 @@ export default function Dashboard() {
   };
   const isNewUser = profile !== null && profile.xpTotal === 0;
 
+  useEffect(() => {
+    document.querySelector("[data-current-node]")?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, []);
+
   const [goalLevel, setGoalLevel] = useState<string>(
     () => (user?.preferences?.goalLevel as string | undefined) ?? "a1"
   );
@@ -321,7 +328,7 @@ export default function Dashboard() {
                     return (
                       <div key={node.path + node.label} className="flex flex-col items-center" style={{ transform: `translateX(${offsets[globalIdx % offsets.length]}px)` }}>
                         <Link
-                          to={node.path}
+                          to={node.path} data-current-node={isCurrent || undefined}
                           aria-label={`${node.label} (${KIND_LABEL[node.kind]})${done ? " (completado)" : isCurrent ? " (siguiente paso)" : ""}`}
                           className={`relative w-16 h-16 rounded-full flex items-center justify-center text-[22px] font-jp shadow-card transition-all active:translate-y-1 ${
                             done

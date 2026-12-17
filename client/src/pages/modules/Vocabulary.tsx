@@ -187,7 +187,7 @@ export default function Vocabulary() {
       ) : visible.length === 0 ? (
         <p className="text-sm text-text-muted text-center py-8">Sin resultados con ese filtro.</p>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 stagger-children">
           {visible.map((item, idx) => (
             <button
               key={item.id}

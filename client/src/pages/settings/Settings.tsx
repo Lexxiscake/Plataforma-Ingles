@@ -44,7 +44,9 @@ export default function Settings() {
   function toggleTheme() {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
+    document.documentElement.classList.add("theme-switching");
     document.documentElement.setAttribute("data-theme", next);
+    setTimeout(() => document.documentElement.classList.remove("theme-switching"), 380);
     localStorage.setItem("theme", next); // persiste entre sesiones, login/logout y recargas
   }
 

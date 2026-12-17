@@ -233,7 +233,7 @@ export default function Verbs() {
       ) : filtered.length === 0 ? (
         <p className="text-sm text-text-muted text-center py-8">Sin verbos con ese filtro.</p>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 stagger-children">
           {filtered.map((item, idx) => {
             const c = item.content as unknown as VerbContent;
             return (

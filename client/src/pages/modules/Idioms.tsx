@@ -14,6 +14,7 @@ const LEVELS = ["all", "a1", "a2", "b1", "b2"] as const;
 export default function Idioms() {
   const [items, setItems] = useState<ContentItem[]>([]);
   const [level, setLevel] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
   const [studyAt, setStudyAt] = useState<number | null>(null);
@@ -53,10 +54,16 @@ export default function Idioms() {
       .catch(() => {});
   }, []);
 
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) => `${i.content.idiom ?? ""} ${i.content.meaning ?? ""}`.toLowerCase().includes(q));
+  }, [items, search]);
+
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const entries: LessonEntry[] = useMemo(
     () =>
-      items.map((item) => ({
+      visible.map((item) => ({
         id: item.id,
         front: String(item.content.idiom ?? "?"),
         audioText: String(item.content.exampleEn ?? item.content.idiom ?? ""),
@@ -103,6 +110,14 @@ export default function Idioms() {
         description="Lo que la gente dice de verdad: modismos («piece of cake»), phrasal verbs (turn it off) y muletillas para sonar natural. Apréndelas con su frase, nunca palabra por palabra."
       >
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar expresión o significado…"
+            aria-label="Buscar expresión"
+            className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-surface outline-none focus:border-accent transition-colors"
+          />
           <LevelPills levels={LEVELS} value={level} onChange={setLevel} ariaLabel="Nivel MCER" />
           <button
             type="button"
@@ -129,10 +144,10 @@ export default function Idioms() {
       {loading ? (
         <PageSkeleton rows={5} />
       ) : items.length === 0 ? (
-        <p className="text-sm text-text-muted text-center py-8">Sin expresiones para este nivel.</p>
+        <p className="text-sm text-text-muted text-center py-8">Sin resultados con ese filtro.</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {items.map((item, idx) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 stagger-children">
+          {visible.map((item, idx) => (
             <button
               key={item.id}
               type="button"
