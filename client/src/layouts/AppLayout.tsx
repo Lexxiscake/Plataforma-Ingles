@@ -115,6 +115,14 @@ export default function AppLayout() {
     { path: "/exams", label: "Exámenes", icon: <IconFileText size={16} /> },
   ];
 
+  const mobileNav: NavItem[] = [
+    { path: "/", label: "Inicio", icon: <IconHome size={20} /> },
+    { path: "/listening", label: "Escuchar", icon: <span className="text-sm leading-none">▶</span> },
+    { path: "/review", label: "Repaso", icon: <IconRepeat size={20} />, badge: pendingCount > 0 ? pendingCount : undefined },
+    { path: "/reading", label: "Lecturas", icon: <IconBook size={20} /> },
+    { path: "/profile", label: "Perfil", icon: <IconUser size={20} /> },
+  ];
+
   const accountNav: NavItem[] = [
     { path: "/stats", label: "Progreso", icon: <IconBarChart size={16} /> },
     { path: "/profile", label: "Perfil", icon: <IconUser size={16} /> },
@@ -212,7 +220,7 @@ export default function AppLayout() {
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
         <header className="h-[54px] shrink-0 border-b border-border bg-bg-primary sticky top-0 z-20 flex items-center justify-between md:justify-end px-4 sm:px-6 gap-2">
           <button
             type="button"
@@ -261,6 +269,34 @@ export default function AppLayout() {
           </div>
         </main>
       </div>
+      {/* Barra de navegación móvil (estilo Duolingo) */}
+      <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-surface border-t border-border" aria-label="Navegación principal">
+        <div className="grid grid-cols-5">
+          {mobileNav.map((item) => {
+            const active = item.path === "/" ? location.pathname === "/" : location.pathname.startsWith(item.path);
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 min-h-[56px] text-[10px] font-medium transition-colors ${
+                  active ? "text-accent" : "text-text-muted"
+                }`}
+              >
+                <span className="relative">
+                  {item.icon}
+                  {item.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-0.5 rounded-full bg-accent text-accent-fg text-[9px] font-bold flex items-center justify-center tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
       <InstallPrompt />
     </div>
   );
