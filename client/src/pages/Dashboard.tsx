@@ -30,13 +30,51 @@ const MISSION_LABEL: Record<string, string> = {
 };
 
 // Ruta guiada: el orden recomendado para un principiante (check = insignia ganada).
-const ROUTE_STEPS = [
-  { badge: "alphabet_master", label: "Abecedario completo", desc: "Las 26 letras con su sonido", path: "/alphabet" },
-  { badge: "words_100", label: "Vocabulario A1–A2", desc: "100 palabras dominadas", path: "/vocabulary" },
-  { badge: "verbs_50", label: "Verbos y tiempos", desc: "50 verbos irregulares con sus tiempos", path: "/verbs" },
-  { badge: "vocab_500", label: "Gramática y expresiones", desc: "300 palabras + modismos reales", path: "/idioms" },
-  { badge: "exam_first_pass", label: "Primer examen aprobado", desc: "Simulacro con 70% o más", path: "/exams" },
-] as const;
+interface CurriculumNode { badge: string | null; label: string; mark: string; path: string; kind: "lesson" | "practice" | "homework" | "exam" }
+const KIND_LABEL: Record<CurriculumNode["kind"], string> = {
+  lesson: "Lección",
+  practice: "Práctica",
+  homework: "Tarea",
+  exam: "Mini examen",
+};
+const CURRICULUM: { title: string; desc: string; nodes: CurriculumNode[] }[] = [
+  {
+    title: "Unidad 1 · Primeros pasos",
+    desc: "El alfabeto y tus primeras 100 palabras.",
+    nodes: [
+      { badge: "alphabet_master", label: "Abecedario", mark: "Aa", path: "/alphabet", kind: "lesson" },
+      { badge: "words_100", label: "Vocabulario A1", mark: "Hi", path: "/vocabulary", kind: "lesson" },
+      { badge: null, label: "Práctica", mark: "✓", path: "/exercises", kind: "practice" },
+      { badge: null, label: "Tarea: tu plan", mark: "⌂", path: "/daily-plan", kind: "homework" },
+    ],
+  },
+  {
+    title: "Unidad 2 · Verbos y gramática",
+    desc: "Tiempos verbales y las reglas que ordenan todo.",
+    nodes: [
+      { badge: "verbs_50", label: "Verbos y tiempos", mark: "go", path: "/verbs", kind: "lesson" },
+      { badge: "vocab_500", label: "Gramática", mark: "be", path: "/grammar", kind: "lesson" },
+      { badge: null, label: "Expresiones", mark: "★", path: "/idioms", kind: "practice" },
+    ],
+  },
+  {
+    title: "Unidad 3 · Escucha, lectura y escritura",
+    desc: "Oír, leer historias y escribir con corrección guiada.",
+    nodes: [
+      { badge: null, label: "Escuchar", mark: "▶", path: "/listening", kind: "practice" },
+      { badge: null, label: "Lecturas", mark: "≡", path: "/reading", kind: "lesson" },
+      { badge: null, label: "Escribir", mark: "✎", path: "/writing", kind: "homework" },
+    ],
+  },
+  {
+    title: "Unidad 4 · Ponte a prueba",
+    desc: "Exámenes por nivel con nota real.",
+    nodes: [
+      { badge: "exam_first_pass", label: "Examen A1", mark: "A1", path: "/exams", kind: "exam" },
+      { badge: "level_b2", label: "Reto oficial B2", mark: "B2", path: "/exams", kind: "exam" },
+    ],
+  },
+];
 
 const QUICK_MODULES = [
   { path: "/alphabet", mark: "Aa", name: "Abecedario" },
@@ -74,8 +112,22 @@ export default function Dashboard() {
     : 0;
 
   const earnedIds = new Set((profile?.achievements ?? []).map((a) => a.badgeId));
+  const flatNodes = CURRICULUM.flatMap((u) => u.nodes);
+  const doneFlags: boolean[] = [];
+  flatNodes.forEach((n, i) => {
+    doneFlags[i] = n.badge
+      ? earnedIds.has(n.badge)
+      : (n.kind === "practice" || n.kind === "homework") && i > 0
+        ? doneFlags[i - 1]
+        : false;
+  });
+  const currentIndex = doneFlags.findIndex((d) => !d);
+  const nodeDone = (n: (typeof flatNodes)[number]) => {
+    const i = flatNodes.indexOf(n);
+    return i >= 0 ? doneFlags[i] : false;
+  };
   const isNewUser = profile !== null && profile.xpTotal === 0;
-  const firstOpenStep = ROUTE_STEPS.findIndex((s) => !earnedIds.has(s.badge));
+
   const [goalLevel, setGoalLevel] = useState<string>(
     () => (user?.preferences?.goalLevel as string | undefined) ?? "a1"
   );
@@ -242,43 +294,60 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Ruta de aprendizaje guiada */}
-      <section className="bg-surface border border-border rounded-2xl shadow-card p-5">
-        <h2 className="text-sm font-medium text-text-primary mb-1">Tu ruta</h2>
-        <p className="text-xs text-text-muted mb-4">El orden recomendado para no perderte. La marca ✓ aparece al ganar la insignia.</p>
-        <ol className="space-y-1">
-          {ROUTE_STEPS.map((step, i) => {
-            const done = earnedIds.has(step.badge);
-            const isNext = i === firstOpenStep;
-            return (
-              <li key={step.path + step.label}>
-                <Link
-                  to={step.path}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all active:scale-[0.99] ${
-                    isNext ? "bg-accent-soft border border-accent/40" : "border border-transparent hover:bg-bg-secondary"
-                  }`}
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold tabular-nums shrink-0 ${
-                      done ? "bg-success-soft text-success" : isNext ? "bg-accent text-accent-fg" : "bg-bg-tertiary text-text-secondary"
-                    }`}
-                  >
-                    {done ? <IconCheck size={13} /> : i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-sm ${done ? "text-text-muted line-through" : "font-medium text-text-primary"}`}>{step.label}</span>
-                    <span className="block text-xs text-text-muted truncate">{step.desc}</span>
-                  </span>
-                  {isNext && (
-                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent text-accent-fg text-[10px] font-bold uppercase tracking-wide">
-                      Siguiente paso
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
+      {/* Ruta progresiva estilo Duolingo: serpentina de nodos por unidad */}
+      <section aria-label="Tu ruta de aprendizaje" className="space-y-7">
+        {CURRICULUM.map((unit) => {
+          const doneCount = unit.nodes.filter((n) => nodeDone(n)).length;
+          return (
+            <div key={unit.title}>
+              <div className="rounded-2xl bg-accent text-accent-fg px-4 py-3 shadow-card">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-sm font-semibold">{unit.title}</h2>
+                  <span className="text-[11px] opacity-80 tabular-nums">{doneCount}/{unit.nodes.length}</span>
+                </div>
+                <p className="text-[11px] opacity-80 mt-0.5">{unit.desc}</p>
+                <div className="h-1.5 mt-2 rounded-full bg-accent-fg/25 overflow-hidden">
+                  <div className="h-full rounded-full bg-accent-fg transition-[width] duration-500" style={{ width: `${unit.nodes.length ? (doneCount / unit.nodes.length) * 100 : 0}%` }} />
+                </div>
+              </div>
+              <div className="relative mt-5">
+                <div aria-hidden="true" className="absolute left-1/2 top-10 bottom-10 -translate-x-1/2 border-l-2 border-dashed border-border-strong/60" />
+                <div className="relative space-y-5">
+                  {unit.nodes.map((node, _ni) => {
+                    const globalIdx = flatNodes.indexOf(node);
+                    const done = doneFlags[globalIdx];
+                    const isCurrent = globalIdx === currentIndex;
+                    const offsets = [0, 36, 52, 36, 0, -36, -52, -36];
+                    return (
+                      <div key={node.path + node.label} className="flex flex-col items-center" style={{ transform: `translateX(${offsets[globalIdx % offsets.length]}px)` }}>
+                        <Link
+                          to={node.path}
+                          aria-label={`${node.label} (${KIND_LABEL[node.kind]})${done ? " (completado)" : isCurrent ? " (siguiente paso)" : ""}`}
+                          className={`relative w-16 h-16 rounded-full flex items-center justify-center text-[22px] font-jp shadow-card transition-all active:translate-y-1 ${
+                            done
+                              ? "bg-success text-white border-b-[6px] border-black/25"
+                              : isCurrent
+                                ? "bg-accent text-accent-fg border-b-[6px] border-black/25 scale-110"
+                                : "bg-bg-tertiary text-text-muted border border-border border-b-[6px]"
+                          }`}
+                        >
+                          {isCurrent && <span aria-hidden="true" className="absolute inset-0 rounded-full bg-accent/30 animate-ping" />}
+                          <span className="relative flex items-center justify-center">
+                            {done ? <IconCheck size={26} /> : node.mark}
+                          </span>
+                        </Link>
+                        <span className={`mt-1.5 text-xs ${isCurrent ? "font-bold text-accent" : done ? "text-success font-medium" : "text-text-muted"}`}>
+                          {node.label}
+                        </span>
+                        <span className="text-[9px] uppercase tracking-[0.14em] text-text-muted">{KIND_LABEL[node.kind]}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       {/* Accesos directos a módulos */}
